@@ -45,8 +45,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['confirm_booking'])) {
             }
             if (!$chosen) {
                 $error = 'Selected villa was not found.';
-            } elseif (!$chosen['is_available']) {
+            } elseif (!empty($chosen['is_booked'])) {
                 $error = 'Sorry, that villa was just booked for those dates. Please pick another villa or date range.';
+            } elseif (empty($chosen['fits_guests'])) {
+                $error = 'Guest count exceeds the maximum capacity for that villa. Please reduce guests or choose another villa.';
+            } elseif (!$chosen['is_available']) {
+                $error = 'Sorry, that villa is no longer available for your selection.';
             } else {
                 $totalPrice = (float)$chosen['price_per_night'] * $nights;
                 $bookingRef = 'AFV-' . strtoupper(substr(bin2hex(random_bytes(4)), 0, 6));
@@ -77,6 +81,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['confirm_booking'])) {
 }
 
 $villas = checkVillaAvailability($checkIn, $checkOut, $guests);
+$availableCount = count(array_filter($villas, static fn($v) => !empty($v['is_available'])));
+$datesValid = $inDate && $outDate && $outDate > $inDate;
+$checkoutMin = $inDate ? (clone $inDate)->modify('+1 day')->format('Y-m-d') : $today;
 require_once __DIR__ . '/includes/header.php';
 ?>
 
@@ -91,12 +98,12 @@ require_once __DIR__ . '/includes/header.php';
 <section class="section">
   <div class="container">
     <!-- Search Bar -->
-    <form method="GET" action="" class="availability-bar" style="margin-bottom:38px;border:1px solid var(--border);">
+    <form method="GET" action="<?= e(url('booking.php')) ?>" class="availability-bar" style="margin-bottom:24px;border:1px solid var(--border);">
       <div class="avail-intro">
         <div class="avail-icon"><i class="fa-regular fa-calendar-check"></i></div>
         <div>
           <h3>Check Dates</h3>
-          <p>Up to 3 villas available</p>
+          <p>Affinity Villa Dikoya</p>
         </div>
       </div>
 
@@ -112,7 +119,7 @@ require_once __DIR__ . '/includes/header.php';
         <label for="check_out">Check-out</label>
         <div class="avail-input-wrap">
           <i class="fa-regular fa-calendar"></i>
-          <input type="date" id="check_out" name="check_out" min="<?= e($today) ?>" value="<?= e($checkOut) ?>" required>
+          <input type="date" id="check_out" name="check_out" min="<?= e($checkoutMin) ?>" value="<?= e($checkOut) ?>" required>
         </div>
       </div>
 
@@ -129,9 +136,20 @@ require_once __DIR__ . '/includes/header.php';
       </div>
 
       <button type="submit" class="btn btn-primary" style="height:50px;">
-        <i class="fa-solid fa-magnifying-glass"></i> Update Search
+        <i class="fa-solid fa-magnifying-glass"></i> Check Availability
       </button>
     </form>
+
+    <?php if ($datesValid): ?>
+      <div class="alert alert-success" style="margin-bottom:22px;">
+        <i class="fa-solid fa-circle-check"></i>
+        <span>
+          Showing results for <strong><?= e($checkIn) ?></strong> → <strong><?= e($checkOut) ?></strong>
+          (<?= (int)$nights ?> <?= $nights === 1 ? 'night' : 'nights' ?>, <?= (int)$guests ?> <?= $guests === 1 ? 'guest' : 'guests' ?>):
+          <strong><?= (int)$availableCount ?></strong> of <?= count($villas) ?> villa<?= count($villas) === 1 ? '' : 's' ?> available.
+        </span>
+      </div>
+    <?php endif; ?>
 
     <?php if ($error): ?>
       <div class="alert alert-error"><i class="fa-solid fa-circle-xmark"></i><span><?= e($error) ?></span></div>
@@ -150,6 +168,14 @@ require_once __DIR__ . '/includes/header.php';
       </div>
     <?php endif; ?>
 
+    <?php if (empty($villas)): ?>
+      <div class="card" style="padding:36px;text-align:center;">
+        <i class="fa-solid fa-house-circle-xmark" style="font-size:2rem;color:var(--text-light);margin-bottom:10px;"></i>
+        <h3 style="font-size:1.25rem;margin-bottom:6px;">No villas found</h3>
+        <p>Please try different dates or contact us on WhatsApp +94 77 755 4542.</p>
+      </div>
+    <?php endif; ?>
+
     <div style="display:grid;gap:24px;">
       <?php foreach ($villas as $v): ?>
         <?php $estTotal = (float)$v['price_per_night'] * $nights; ?>
@@ -157,7 +183,7 @@ require_once __DIR__ . '/includes/header.php';
           <div style="position:relative;min-height:240px;">
             <img src="<?= e(url($v['image_path'])) ?>" alt="<?= e($v['name']) ?>" style="width:100%;height:100%;object-fit:cover;" onerror="this.src='<?= e(url('assets/images/hero-villa.jpg')) ?>'">
             <span style="position:absolute;top:14px;left:14px;padding:6px 14px;border-radius:999px;font-size:0.78rem;font-weight:700;background:<?= $v['is_available'] ? 'var(--green)' : '#dc3545' ?>;color:#fff;">
-              <?= $v['is_available'] ? 'Available for Selected Dates' : 'Booked on Selected Dates' ?>
+              <?= $v['is_available'] ? 'Available for Selected Dates' : e($v['unavailable_reason'] ?: 'Unavailable') ?>
             </span>
           </div>
 
@@ -186,7 +212,7 @@ require_once __DIR__ . '/includes/header.php';
 
             <?php if (!$v['is_available']): ?>
               <button type="button" class="btn btn-outline-green" disabled style="opacity:0.55;cursor:not-allowed;">
-                Unavailable for <?= e($checkIn) ?> to <?= e($checkOut) ?>
+                <?= e($v['unavailable_reason'] ?: ('Unavailable for ' . $checkIn . ' to ' . $checkOut)) ?>
               </button>
             <?php elseif (!isLoggedIn()): ?>
               <?php $loginRedirect = url('booking.php?check_in=' . urlencode($checkIn) . '&check_out=' . urlencode($checkOut) . '&guests=' . $guests . '&villa_id=' . (int)$v['id']); ?>

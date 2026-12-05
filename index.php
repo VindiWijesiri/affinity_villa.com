@@ -3,6 +3,7 @@ $pageTitle = 'Affinity Villa — Your Perfect Retreat in Dickoya, Sri Lanka';
 require_once __DIR__ . '/includes/header.php';
 
 $testimonials = getApprovedTestimonials(6);
+$heroBanners = getHeroBanners();
 $today = date('Y-m-d');
 $tomorrow = date('Y-m-d', strtotime('+1 day'));
 $dayAfter = date('Y-m-d', strtotime('+3 days'));
@@ -26,35 +27,38 @@ $facilities = [
 
 $attractions = [
     [
-        'title' => 'Castlereigh Reservoir',
-        'time'  => '30 Minutes',
+        'title' => 'Castlereagh Reservoir',
+        'time'  => '20 Minutes',
         'img'   => url('assets/images/attraction-castlereigh.jpg'),
         'fallback' => url('assets/images/hero-villa.jpg'),
     ],
     [
-        'title' => 'Christ Church Dickoya',
-        'time'  => '30 Minutes',
+        'title' => 'Christ Church Warleigh',
+        'time'  => '15 Minutes',
         'img'   => 'https://images.unsplash.com/photo-1548625149-fc4a29cf7092?auto=format&fit=crop&w=800&q=80',
         'fallback' => url('assets/images/villa-aerial.jpg'),
     ],
     [
         'title' => 'Aberdeen Falls',
-        'time'  => '1 Hour',
+        'time'  => '45 Minutes',
         'img'   => 'https://images.unsplash.com/photo-1432405972618-c60b0225b8f9?auto=format&fit=crop&w=800&q=80',
         'fallback' => url('assets/images/attraction-castlereigh.jpg'),
     ],
     [
-        'title' => 'Nuwara Eliya',
+        'title' => "Adam's Peak (Sri Pada)",
         'time'  => '1 Hour',
-        'img'   => 'https://images.unsplash.com/photo-1586611292717-f828b167408c?auto=format&fit=crop&w=800&q=80',
+        'img'   => 'https://images.unsplash.com/photo-1506905925346-21bda4d32df4?auto=format&fit=crop&w=800&q=80',
         'fallback' => url('assets/images/hero-villa.jpg'),
     ],
 ];
 ?>
 
+<?php
+$firstBanner = $heroBanners[0] ?? ['image_path' => 'assets/images/hero-villa.jpg', 'title' => 'Affinity Villa'];
+?>
 <!-- 1. Hero Section -->
 <section class="hero-section">
-  <div class="hero-bg" id="heroBg" style="background-image: url('<?= e(url('assets/images/hero-villa.jpg')) ?>');"></div>
+  <div class="hero-bg" id="heroBg" style="background-image: url('<?= e(url($firstBanner['image_path'])) ?>');" role="img" aria-label="<?= e($firstBanner['title'] ?? 'Affinity Villa') ?>"></div>
   <div class="hero-overlay"></div>
 
   <div class="container">
@@ -82,11 +86,16 @@ $attractions = [
     </div>
   </div>
 
+  <?php if (count($heroBanners) > 1): ?>
   <div class="hero-dots" aria-label="Hero Image Slides">
-    <button type="button" class="hero-dot active" data-img="<?= e(url('assets/images/hero-villa.jpg')) ?>" aria-label="Slide 1"></button>
-    <button type="button" class="hero-dot" data-img="<?= e(url('assets/images/villa-aerial.jpg')) ?>" aria-label="Slide 2"></button>
-    <button type="button" class="hero-dot" data-img="<?= e(url('assets/images/attraction-castlereigh.jpg')) ?>" aria-label="Slide 3"></button>
+    <?php foreach ($heroBanners as $i => $banner): ?>
+      <button type="button"
+              class="hero-dot <?= $i === 0 ? 'active' : '' ?>"
+              data-img="<?= e(url($banner['image_path'])) ?>"
+              aria-label="<?= e($banner['title'] ?: ('Slide ' . ($i + 1))) ?>"></button>
+    <?php endforeach; ?>
   </div>
+  <?php endif; ?>
 </section>
 
 <!-- 2. Floating Availability Check Bar (Open to All Visitors) -->
@@ -114,7 +123,7 @@ $attractions = [
       <label for="check_out">Check-out</label>
       <div class="avail-input-wrap">
         <i class="fa-regular fa-calendar"></i>
-        <input type="date" id="check_out" name="check_out" min="<?= e($tomorrow) ?>" value="<?= e($dayAfter) ?>" required>
+        <input type="date" id="check_out" name="check_out" min="<?= e(date('Y-m-d', strtotime($tomorrow . ' +1 day'))) ?>" value="<?= e($dayAfter) ?>" required>
       </div>
     </div>
 
@@ -178,7 +187,7 @@ $attractions = [
           Experience the epitome of tranquility as you uncover the charm of Affinity Villa, cradled in the heart of Dickoya, Sri Lanka's mystic hill country. Each corner resonates with the warmth of home, offering a sanctuary whether you seek peaceful solitude or a charming getaway.
         </p>
         <p style="margin-bottom:26px;">
-          Whether you're traveling with your small family or planning a getaway with friends, secure up to <strong>three exclusive villas</strong> for your extended family and create unforgettable memories surrounded by misty tea hills.
+          Whether you're traveling with your small family or planning a getaway with friends, <strong>Affinity Villa Dikoya</strong> is your single exclusive sanctuary — create unforgettable memories surrounded by misty tea hills.
         </p>
         <a href="<?= e(url('about.php')) ?>" class="btn btn-outline-green">
           Learn More <i class="fa-solid fa-arrow-right"></i>
@@ -245,39 +254,63 @@ $attractions = [
 <!-- 7. Guest Testimonials & Feedback Collection -->
 <section class="section section-mint" id="testimonials">
   <div class="container">
-    <div class="section-header-row">
-      <div>
-        <span class="eyebrow">Guest Testimonials</span>
-        <h2 class="section-title" style="margin-bottom:4px;">Loved by Families &amp; Travelers</h2>
-        <p class="section-subtitle">Read verified experiences from our guests or share your own memory from Affinity Villa.</p>
-      </div>
-      <a href="<?= e(url('feedback.php')) ?>" class="btn btn-primary">
+    <div class="testimonials-intro">
+      <span class="eyebrow">Guest Testimonials</span>
+      <h2 class="section-title">Loved by Families &amp; Travelers</h2>
+      <p class="section-subtitle">Read verified experiences from our guests or share your own memory from Affinity Villa.</p>
+      <a href="<?= e(url('feedback.php')) ?>" class="btn btn-primary testimonials-feedback-btn">
         <i class="fa-regular fa-pen-to-square"></i> Share Your Feedback
       </a>
     </div>
 
-    <div class="testimonials-grid">
-      <?php foreach ($testimonials as $t): ?>
-        <article class="testimonial-card">
-          <div>
-            <div class="stars" aria-label="<?= (int)$t['rating'] ?> out of 5 stars">
-              <?php for ($s = 1; $s <= 5; $s++): ?>
-                <i class="fa-<?= $s <= (int)$t['rating'] ? 'solid' : 'regular' ?> fa-star"></i>
-              <?php endfor; ?>
-              <span style="color:var(--text-light);font-size:0.78rem;margin-left:6px;font-weight:600;"><?= e($t['stay_type'] ?? 'Guest Stay') ?></span>
+    <?php if (!empty($testimonials)): ?>
+    <div class="testimonial-slider" id="testimonialSlider" aria-live="polite">
+      <div class="testimonial-slider-viewport" id="testimonialViewport">
+        <?php foreach ($testimonials as $i => $t): ?>
+          <article class="testimonial-card testimonial-slide <?= $i === 0 ? 'is-active' : '' ?>" data-slide="<?= $i ?>">
+            <div class="testimonial-slide-body">
+              <div class="stars" aria-label="<?= (int)$t['rating'] ?> out of 5 stars">
+                <?php for ($s = 1; $s <= 5; $s++): ?>
+                  <i class="fa-<?= $s <= (int)$t['rating'] ? 'solid' : 'regular' ?> fa-star"></i>
+                <?php endfor; ?>
+                <span class="testimonial-stay-type"><?= e($t['stay_type'] ?? 'Guest Stay') ?></span>
+              </div>
+              <p class="testimonial-quote">"<?= e($t['message']) ?>"</p>
             </div>
-            <p class="testimonial-quote">"<?= e($t['message']) ?>"</p>
-          </div>
-          <div class="testimonial-author">
-            <div class="author-avatar"><?= e(strtoupper(substr($t['guest_name'], 0, 1))) ?></div>
-            <div>
-              <div class="author-name"><?= e($t['guest_name']) ?></div>
-              <div class="author-loc"><i class="fa-solid fa-location-dot" style="color:var(--green);margin-right:4px;"></i><?= e($t['guest_location']) ?></div>
+            <div class="testimonial-author">
+              <div class="author-avatar"><?= e(strtoupper(substr($t['guest_name'], 0, 1))) ?></div>
+              <div>
+                <div class="author-name"><?= e($t['guest_name']) ?></div>
+                <div class="author-loc"><i class="fa-solid fa-location-dot" style="color:var(--green);margin-right:4px;"></i><?= e($t['guest_location']) ?></div>
+              </div>
             </div>
-          </div>
-        </article>
-      <?php endforeach; ?>
+          </article>
+        <?php endforeach; ?>
+      </div>
+
+      <?php if (count($testimonials) > 1): ?>
+      <div class="testimonial-slider-controls">
+        <button type="button" class="testimonial-nav-btn" id="testimonialPrev" aria-label="Previous testimonial">
+          <i class="fa-solid fa-chevron-left"></i>
+        </button>
+        <div class="testimonial-dots" id="testimonialDots" role="tablist" aria-label="Testimonial slides">
+          <?php foreach ($testimonials as $i => $t): ?>
+            <button type="button"
+                    class="testimonial-dot <?= $i === 0 ? 'active' : '' ?>"
+                    data-slide="<?= $i ?>"
+                    aria-label="Show testimonial <?= $i + 1 ?>"
+                    aria-selected="<?= $i === 0 ? 'true' : 'false' ?>"></button>
+          <?php endforeach; ?>
+        </div>
+        <button type="button" class="testimonial-nav-btn" id="testimonialNext" aria-label="Next testimonial">
+          <i class="fa-solid fa-chevron-right"></i>
+        </button>
+      </div>
+      <?php endif; ?>
     </div>
+    <?php else: ?>
+      <p style="text-align:center;color:var(--text-light);">Be the first to share your Affinity Villa experience.</p>
+    <?php endif; ?>
   </div>
 </section>
 

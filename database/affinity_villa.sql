@@ -33,7 +33,7 @@ CREATE TABLE IF NOT EXISTS `password_resets` (
   KEY `idx_reset_token` (`token`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- 3. Villas table (Up to 3 exclusive villas available)
+-- 3. Villas table (single Affinity Villa Dikoya property)
 CREATE TABLE IF NOT EXISTS `villas` (
   `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
   `name` VARCHAR(120) NOT NULL,
@@ -99,6 +99,18 @@ CREATE TABLE IF NOT EXISTS `contact_messages` (
   PRIMARY KEY (`id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+-- 7. Homepage Hero Banners (exactly 3 rotatable slides)
+CREATE TABLE IF NOT EXISTS `banners` (
+  `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  `slot` TINYINT UNSIGNED NOT NULL,
+  `title` VARCHAR(120) NOT NULL DEFAULT '',
+  `image_path` VARCHAR(255) NOT NULL,
+  `is_active` TINYINT(1) NOT NULL DEFAULT 1,
+  `updated_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uniq_banner_slot` (`slot`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 -- Seed Admin & Demo Guest User
 -- Admin password: Admin@123 | Guest password: Guest@123
 INSERT INTO `users` (`full_name`, `email`, `phone`, `password_hash`, `role`) VALUES
@@ -106,16 +118,21 @@ INSERT INTO `users` (`full_name`, `email`, `phone`, `password_hash`, `role`) VAL
 ('Kasun Perera', 'guest@affinityvilla.com', '+94 71 234 5678', '$2y$10$faqwAHNHUMKKCNvApKMH6eLvLFVCU3N81JaqS2C4j/IP7dv7neEea', 'guest')
 ON DUPLICATE KEY UPDATE `full_name` = VALUES(`full_name`);
 
--- Seed 3 Affinity Villas (matching the up-to-3-villas exclusive retreat)
+-- Seed single Affinity Villa Dikoya property
 INSERT INTO `villas` (`name`, `slug`, `tagline`, `description`, `bedrooms`, `bathrooms`, `max_guests`, `price_per_night`, `image_path`, `is_active`) VALUES
-('Affinity Villa — Emerald Peak', 'emerald-peak', 'Flagship 4-Bedroom A-Frame Mountain Sanctuary', 'Our signature A-frame villa featuring four spacious bedrooms with attached bathrooms, expansive veranda, dining hall, fully equipped family kitchen, Netflix, Wi-Fi, BBQ machine, and breathtaking panoramic views of Dickoya.', 4, 4, 10, 45000.00, 'assets/images/hero-villa.jpg', 1),
-('Affinity Villa — Tea Mist Residence', 'tea-mist-residence', 'Serene Hill-Country Retreat for Families & Groups', 'Cradled amidst lush tea estates in Dickoya, offering four serene bedrooms, four attached modern bathrooms, cozy living lounge, in-house chef service, 24/7 hot water, and private mountain-view balconies.', 4, 4, 10, 42000.00, 'assets/images/villa-aerial.jpg', 1),
-('Affinity Villa — Highland Crest', 'highland-crest', 'Private Ridge Villa with Panoramic Veranda', 'Ideal for extended family gatherings and group retreats. Features four bedrooms, four attached bathrooms, indoor dining, BBQ terrace, daily housekeeping, and seamless access to Hatton and Nuwara Eliya.', 4, 4, 10, 42000.00, 'assets/images/villa-interior.jpg', 1)
-ON DUPLICATE KEY UPDATE `name` = VALUES(`name`);
+('Affinity Villa Dikoya', 'affinity-villa-dikoya', 'Mountain-View Villa Retreat in Dickoya, Sri Lanka', 'Nestled in Dickoya''s mystic hill country at 53 Ottery Road, Affinity Villa Dikoya is a single exclusive sanctuary with mountain-view rooms, furnished balconies, a shared kitchen, garden terraces, free Wi-Fi, free private parking, and chef service on request. Close to Christ Church Warleigh and Castlereagh Reservoir.', 4, 4, 10, 45000.00, 'assets/images/villa/gallery-07.jpg', 1)
+ON DUPLICATE KEY UPDATE `name` = VALUES(`name`), `tagline` = VALUES(`tagline`), `description` = VALUES(`description`), `image_path` = VALUES(`image_path`), `is_active` = 1;
+
+-- Seed 3 Homepage Hero Banners
+INSERT INTO `banners` (`slot`, `title`, `image_path`, `is_active`) VALUES
+(1, 'Affinity Villa Dikoya', 'assets/images/villa/gallery-07.jpg', 1),
+(2, 'Twilight Terraces', 'assets/images/villa/gallery-04.jpg', 1),
+(3, 'Mountain-View Bedroom', 'assets/images/villa/gallery-01.jpg', 1)
+ON DUPLICATE KEY UPDATE `title` = VALUES(`title`), `image_path` = VALUES(`image_path`);
 
 -- Seed Sample Testimonials
 INSERT INTO `testimonials` (`guest_name`, `guest_location`, `rating`, `stay_type`, `message`, `is_approved`) VALUES
 ('Nadeesha & Family', 'Colombo, Sri Lanka', 5, 'Family Getaway', 'An unforgettable retreat in Dickoya! The misty mountain views from the veranda every morning were magical, and the in-house chef prepared the most delicious Sri Lankan breakfast. Spotlessly clean and very welcoming.', 1),
 ('Oliver Bennett', 'London, UK', 5, 'Group Retreat', 'We booked two villas for our group of 14 before hiking Adam''s Peak. Four attached bathrooms per villa made it effortless, hot water 24/7 was a blessing after the trek, and the BBQ night was the highlight of our trip!', 1),
-('Dilshan Jayasuriya', 'Kandy, Sri Lanka', 5, 'Weekend Escape', 'Peaceful, private, and remarkably affordable for the luxury it offers. Castlereigh Reservoir is just a short drive away, and coming back to a warm living room with Netflix and mountain mist felt just like home.', 1),
+('Dilshan Jayasuriya', 'Kandy, Sri Lanka', 5, 'Weekend Escape', 'Peaceful, private, and remarkably affordable for the luxury it offers. Castlereagh Reservoir is just a short drive away, and coming back to a warm living room with Netflix and mountain mist felt just like home.', 1),
 ('Priya & Friends', 'Galle, Sri Lanka', 5, 'Friends Reunion', 'Everything from the Wi-Fi and kitchen amenities to the daily housekeeping exceeded our expectations. Affinity Villa truly delivers warmth and tranquility in the heart of Hatton.', 1);

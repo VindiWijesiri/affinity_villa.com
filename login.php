@@ -61,11 +61,6 @@ require_once __DIR__ . '/includes/header.php';
           <h2 style="color:#fff;font-size:2rem;margin-bottom:12px;">Welcome Back to Dickoya</h2>
           <p style="color:rgba(255,255,255,0.85);font-size:0.95rem;">Sign in to confirm your villa reservation, manage upcoming stays, and access your Affinity Villa guest profile.</p>
         </div>
-        <div style="background:rgba(255,255,255,0.12);backdrop-filter:blur(8px);padding:14px 16px;border-radius:12px;font-size:0.82rem;color:#e6f4ea;">
-          <strong>Demo Credentials:</strong><br>
-          Guest: <code>guest@affinityvilla.com</code> / <code>Guest@123</code><br>
-          Admin: <code>admin@affinityvilla.com</code> / <code>Admin@123</code>
-        </div>
       </div>
 
       <div class="auth-form-pane">

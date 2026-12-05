@@ -52,7 +52,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
       <div>
         <span class="eyebrow">Direct Concierge</span>
         <h2 class="section-title">Plan Your Stay With Us</h2>
-        <p style="margin-bottom:26px;">Whether you are booking one villa or reserving all three for a family gathering, our team is available on call and WhatsApp.</p>
+        <p style="margin-bottom:26px;">Whether you are planning a family getaway or a group retreat at Affinity Villa Dikoya, our team is available on call and WhatsApp.</p>
 
         <div style="display:grid;gap:16px;margin-bottom:28px;">
           <div class="card" style="padding:20px;display:flex;gap:16px;align-items:center;">
@@ -126,7 +126,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
           <div class="form-group">
             <label class="form-label" for="subject">Subject *</label>
-            <input type="text" id="subject" name="subject" class="form-control" placeholder="e.g. Group Booking Inquiry for 3 Villas" required>
+            <input type="text" id="subject" name="subject" class="form-control" placeholder="e.g. Family Booking Inquiry for Affinity Villa" required>
           </div>
 
           <div class="form-group">
