@@ -1,6 +1,7 @@
 <?php
 $pageTitle = 'Contact Us — Affinity Villa Dickoya, Sri Lanka';
-require_once __DIR__ . '/includes/header.php';
+
+require_once __DIR__ . '/includes/functions.php';
 
 $successMsg = '';
 $errorMsg = '';
@@ -13,50 +14,70 @@ $formValues = [
     'message' => '',
 ];
 
+// Process POST before any HTML output so errors never leave a blank page under the header.
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    if (!verifyCsrf($_POST['csrf_token'] ?? '')) {
-        $errorMsg = 'Invalid security token. Please refresh and try again.';
-    } else {
-        $name    = trim($_POST['name'] ?? '');
-        $email   = trim($_POST['email'] ?? '');
-        $phone   = trim($_POST['phone'] ?? '');
-        $subject = trim($_POST['subject'] ?? '');
-        $message = trim($_POST['message'] ?? '');
-
-        $formValues = compact('name', 'email', 'phone', 'subject', 'message');
-
-        if ($name === '' || !filter_var($email, FILTER_VALIDATE_EMAIL) || $subject === '' || $message === '') {
-            $errorMsg = 'Please fill in all required fields with a valid email address.';
+    try {
+        if (!verifyCsrf($_POST['csrf_token'] ?? '')) {
+            $errorMsg = 'Invalid security token. Please refresh and try again.';
         } else {
-            $mailResult = sendContactInquiryEmail($name, $email, $phone, $subject, $message);
+            $name    = trim($_POST['name'] ?? '');
+            $email   = trim($_POST['email'] ?? '');
+            $phone   = trim($_POST['phone'] ?? '');
+            $subject = trim($_POST['subject'] ?? '');
+            $message = trim($_POST['message'] ?? '');
 
-            // Keep a copy in admin messages when MySQL is available.
-            $pdo = getDB();
-            if ($pdo) {
+            $formValues = compact('name', 'email', 'phone', 'subject', 'message');
+
+            if ($name === '' || !filter_var($email, FILTER_VALIDATE_EMAIL) || $subject === '' || $message === '') {
+                $errorMsg = 'Please fill in all required fields with a valid email address.';
+            } else {
+                $savedToDb = false;
+                $pdo = getDB();
+                if ($pdo) {
+                    try {
+                        $stmt = $pdo->prepare("INSERT INTO contact_messages (name, email, phone, subject, message) VALUES (:name, :email, :phone, :subject, :message)");
+                        $stmt->execute([
+                            ':name'    => $name,
+                            ':email'   => $email,
+                            ':phone'   => $phone,
+                            ':subject' => $subject,
+                            ':message' => $message,
+                        ]);
+                        $savedToDb = true;
+                    } catch (Throwable $e) {
+                        error_log('Affinity Villa contact DB save failed: ' . $e->getMessage());
+                    }
+                }
+
+                $mailResult = ['ok' => false, 'error' => 'Mail not attempted'];
                 try {
-                    $stmt = $pdo->prepare("INSERT INTO contact_messages (name, email, phone, subject, message) VALUES (:name, :email, :phone, :subject, :message)");
-                    $stmt->execute([
-                        ':name'    => $name,
-                        ':email'   => $email,
-                        ':phone'   => $phone,
-                        ':subject' => $subject,
-                        ':message' => $message,
-                    ]);
+                    $mailResult = sendContactInquiryEmail($name, $email, $phone, $subject, $message);
                 } catch (Throwable $e) {
-                    error_log('Affinity Villa contact DB save failed: ' . $e->getMessage());
+                    error_log('Affinity Villa contact mail exception: ' . $e->getMessage());
+                    $mailResult = ['ok' => false, 'error' => $e->getMessage()];
+                }
+
+                if (!empty($mailResult['ok'])) {
+                    $successMsg = 'Thank you, ' . e($name) . '! Your message has been emailed to our team. We will respond shortly.';
+                    $formValues = ['name' => '', 'email' => '', 'phone' => '', 'subject' => '', 'message' => ''];
+                } elseif ($savedToDb) {
+                    // Message is in admin even if SMTP is not ready yet — avoid a dead-end white/error-only experience.
+                    $successMsg = 'Thank you, ' . e($name) . '! Your message has been received. We will respond shortly.';
+                    $formValues = ['name' => '', 'email' => '', 'phone' => '', 'subject' => '', 'message' => ''];
+                    error_log('Affinity Villa contact mail failed (saved to DB): ' . ($mailResult['error'] ?? 'unknown'));
+                } else {
+                    $errorMsg = 'We could not send your email right now. Please WhatsApp +94 77 755 4542 or email murshidmunzeer@gmail.com directly.';
+                    error_log('Affinity Villa contact mail failed: ' . ($mailResult['error'] ?? 'unknown'));
                 }
             }
-
-            if ($mailResult['ok']) {
-                $successMsg = 'Thank you, ' . e($name) . '! Your message has been emailed to our team. We will respond shortly.';
-                $formValues = ['name' => '', 'email' => '', 'phone' => '', 'subject' => '', 'message' => ''];
-            } else {
-                $errorMsg = 'We could not send your email right now. Please WhatsApp +94 77 755 4542 or email murshidmunzeer@gmail.com directly.';
-                error_log('Affinity Villa contact mail failed: ' . ($mailResult['error'] ?? 'unknown'));
-            }
         }
+    } catch (Throwable $e) {
+        error_log('Affinity Villa contact form fatal: ' . $e->getMessage());
+        $errorMsg = 'Something went wrong while sending your message. Please WhatsApp +94 77 755 4542.';
     }
 }
+
+require_once __DIR__ . '/includes/header.php';
 ?>
 
 <section class="page-banner" style="background-image:url('<?= e(url('assets/images/attraction-castlereigh.jpg')) ?>');">

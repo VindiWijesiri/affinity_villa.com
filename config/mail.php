@@ -1,26 +1,27 @@
 <?php
 /**
- * Contact / inquiry email settings.
- * On live hosting, ensure info@affinityvilla.com exists on the same domain
- * (or configure SMTP below) so messages are delivered reliably.
+ * Email Configuration
+ *
+ * Using hosting provider's SMTP server.
+ * Sends inquiry emails from info@affinityvilla.com
+ * to the villa inbox (see MAIL_TO_EMAIL).
+ *
+ * NOTE: When running on cPanel (production), use 'localhost' as MAIL_HOST
+ * since the mail server is on the same server. This avoids DNS/SSL issues.
+ * If sending from an external server, use 'affinityvilla.com' or 'mail.affinityvilla.com'.
+ *
+ * Create the mailbox info@affinityvilla.com in cPanel and set MAIL_PASSWORD
+ * to that mailbox password.
  */
 
-return [
-    // Where inquiries are delivered
-    'to_email'   => 'murshidmunzeer@gmail.com',
-    'to_name'    => 'Affinity Villa',
+define('MAIL_HOST', 'localhost');
+define('MAIL_PORT', 587);
+define('MAIL_USERNAME', 'info@affinityvilla.com');
+define('MAIL_PASSWORD', ''); // ← set your cPanel mailbox password here
+define('MAIL_FROM_EMAIL', 'info@affinityvilla.com');
+define('MAIL_FROM_NAME', 'Affinity Villa Website');
+define('MAIL_ENCRYPTION', ''); // Empty = auto-detect (SMTPAutoTLS will try TLS if available)
 
-    // Shown as the From address on inquiry emails
-    'from_email' => 'info@affinityvilla.com',
-    'from_name'  => 'Affinity Villa Website',
-
-    // Optional SMTP (recommended for XAMPP / Gmail delivery).
-    // Leave host empty to use PHP mail() — works on most cPanel hosts.
-    'smtp' => [
-        'host'       => '',       // e.g. smtp.gmail.com or mail.affinityvilla.com
-        'port'       => 587,
-        'encryption' => 'tls',    // tls | ssl | ''
-        'username'   => '',
-        'password'   => '',
-    ],
-];
+// Where contact-form inquiries are delivered
+define('MAIL_TO_EMAIL', 'murshidmunzeer@gmail.com');
+define('MAIL_TO_NAME', 'Affinity Villa');

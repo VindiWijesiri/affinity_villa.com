@@ -369,183 +369,110 @@ function getApprovedTestimonials(int $limit = 12): array {
 }
 
 /**
- * Load mail configuration.
+ * Load mail configuration (Damaz-style constants in config/mail.php).
  */
 function mailConfig(): array {
     static $config = null;
-    if ($config === null) {
-        $path = __DIR__ . '/../config/mail.php';
-        $config = file_exists($path) ? require $path : [];
+    if ($config !== null) {
+        return $config;
     }
+
+    $path = __DIR__ . '/../config/mail.php';
+    if (file_exists($path)) {
+        require_once $path;
+    }
+
+    $config = [
+        'to_email'   => defined('MAIL_TO_EMAIL') ? MAIL_TO_EMAIL : 'murshidmunzeer@gmail.com',
+        'to_name'    => defined('MAIL_TO_NAME') ? MAIL_TO_NAME : 'Affinity Villa',
+        'from_email' => defined('MAIL_FROM_EMAIL') ? MAIL_FROM_EMAIL : 'info@affinityvilla.com',
+        'from_name'  => defined('MAIL_FROM_NAME') ? MAIL_FROM_NAME : 'Affinity Villa Website',
+        'smtp'       => [
+            'host'       => defined('MAIL_HOST') ? MAIL_HOST : 'localhost',
+            'port'       => defined('MAIL_PORT') ? (int)MAIL_PORT : 587,
+            'encryption' => defined('MAIL_ENCRYPTION') ? MAIL_ENCRYPTION : '',
+            'username'   => defined('MAIL_USERNAME') ? MAIL_USERNAME : '',
+            'password'   => defined('MAIL_PASSWORD') ? MAIL_PASSWORD : '',
+        ],
+    ];
     return $config;
 }
 
 /**
- * Send an HTML email via optional SMTP or PHP mail().
+ * Send an HTML email via PHPMailer SMTP (same approach as Damaz Ecommerce).
  *
  * @return array{ok:bool,error:?string}
  */
 function sendMail(string $to, string $subject, string $htmlBody, string $replyTo = '', string $replyName = ''): array {
     $cfg = mailConfig();
-    $fromEmail = $cfg['from_email'] ?? 'info@affinityvilla.com';
-    $fromName  = $cfg['from_name'] ?? 'Affinity Villa Website';
-    $smtp      = $cfg['smtp'] ?? [];
+    $fromEmail = $cfg['from_email'];
+    $fromName  = $cfg['from_name'];
+    $smtp      = $cfg['smtp'];
 
-    $headers = [
-        'MIME-Version: 1.0',
-        'Content-Type: text/html; charset=UTF-8',
-        'From: ' . encodeMailAddress($fromName, $fromEmail),
-        'X-Mailer: AffinityVilla-PHP/' . PHP_VERSION,
-    ];
-    if ($replyTo !== '' && filter_var($replyTo, FILTER_VALIDATE_EMAIL)) {
-        $headers[] = 'Reply-To: ' . encodeMailAddress($replyName !== '' ? $replyName : $replyTo, $replyTo);
+    $phpMailerBase = __DIR__ . '/../libs/PHPMailer';
+    if (!is_file($phpMailerBase . '/PHPMailer.php')) {
+        return ['ok' => false, 'error' => 'PHPMailer library is missing.'];
     }
 
-    $headerStr = implode("\r\n", $headers);
-    $host = trim((string)($smtp['host'] ?? ''));
+    require_once $phpMailerBase . '/Exception.php';
+    require_once $phpMailerBase . '/PHPMailer.php';
+    require_once $phpMailerBase . '/SMTP.php';
 
-    if ($host !== '') {
-        return sendMailSmtp(
-            $to,
-            $subject,
-            $htmlBody,
-            $headerStr,
-            $fromEmail,
-            $smtp
-        );
-    }
+    $mail = new \PHPMailer\PHPMailer\PHPMailer(true);
 
-    $encodedSubject = '=?UTF-8?B?' . base64_encode($subject) . '?=';
-    $ok = @mail($to, $encodedSubject, $htmlBody, $headerStr, '-f' . $fromEmail);
-    return [
-        'ok'    => (bool)$ok,
-        'error' => $ok ? null : 'The mail server rejected the message. Please try WhatsApp or configure SMTP in config/mail.php.',
-    ];
-}
+    try {
+        $mail->isSMTP();
+        $mail->Host       = (string)($smtp['host'] ?: 'localhost');
+        $mail->Port       = (int)($smtp['port'] ?: 587);
+        $mail->CharSet    = 'UTF-8';
+        $mail->Timeout    = 15;
+        $mail->SMTPAuth   = ($smtp['username'] ?? '') !== '';
 
-function encodeMailAddress(string $name, string $email): string {
-    $safeName = trim(str_replace(["\r", "\n"], '', $name));
-    if ($safeName === '') {
-        return $email;
-    }
-    return '=?UTF-8?B?' . base64_encode($safeName) . '?= <' . $email . '>';
-}
-
-/**
- * Minimal SMTP client (AUTH LOGIN) for hosts / XAMPP that need SMTP.
- *
- * @return array{ok:bool,error:?string}
- */
-function sendMailSmtp(string $to, string $subject, string $htmlBody, string $headers, string $fromEmail, array $smtp): array {
-    $host = $smtp['host'] ?? '';
-    $port = (int)($smtp['port'] ?? 587);
-    $enc  = strtolower((string)($smtp['encryption'] ?? 'tls'));
-    $user = (string)($smtp['username'] ?? '');
-    $pass = (string)($smtp['password'] ?? '');
-
-    $remote = ($enc === 'ssl' ? 'ssl://' : '') . $host;
-    $errno = 0;
-    $errstr = '';
-    $fp = @fsockopen($remote, $port, $errno, $errstr, 20);
-    if (!$fp) {
-        return ['ok' => false, 'error' => "SMTP connection failed ({$errno}): {$errstr}"];
-    }
-    stream_set_timeout($fp, 20);
-
-    $read = function () use ($fp): string {
-        $data = '';
-        while ($line = fgets($fp, 515)) {
-            $data .= $line;
-            if (isset($line[3]) && $line[3] === ' ') {
-                break;
-            }
+        if ($mail->SMTPAuth) {
+            $mail->Username = (string)$smtp['username'];
+            $mail->Password = (string)$smtp['password'];
         }
-        return $data;
-    };
-    $expect = function (string $code) use ($read): ?string {
-        $resp = $read();
-        if (!str_starts_with($resp, $code)) {
-            return trim($resp) ?: 'Unexpected SMTP response';
-        }
-        return null;
-    };
-    $write = function (string $cmd) use ($fp): void {
-        fwrite($fp, $cmd . "\r\n");
-    };
 
-    if ($err = $expect('220')) {
-        fclose($fp);
-        return ['ok' => false, 'error' => $err];
-    }
-
-    $write('EHLO affinityvilla.local');
-    if ($err = $expect('250')) {
-        fclose($fp);
-        return ['ok' => false, 'error' => $err];
-    }
-
-    if ($enc === 'tls') {
-        $write('STARTTLS');
-        if ($err = $expect('220')) {
-            fclose($fp);
-            return ['ok' => false, 'error' => $err];
+        $enc = strtolower(trim((string)($smtp['encryption'] ?? '')));
+        if ($enc === 'tls') {
+            $mail->SMTPSecure = \PHPMailer\PHPMailer\PHPMailer::ENCRYPTION_STARTTLS;
+        } elseif ($enc === 'ssl') {
+            $mail->SMTPSecure = \PHPMailer\PHPMailer\PHPMailer::ENCRYPTION_SMTPS;
+        } else {
+            $mail->SMTPSecure = false;
+            $mail->SMTPAutoTLS = true;
         }
-        if (!stream_socket_enable_crypto($fp, true, STREAM_CRYPTO_METHOD_TLS_CLIENT)) {
-            fclose($fp);
-            return ['ok' => false, 'error' => 'TLS negotiation failed'];
-        }
-        $write('EHLO affinityvilla.local');
-        if ($err = $expect('250')) {
-            fclose($fp);
-            return ['ok' => false, 'error' => $err];
-        }
-    }
 
-    if ($user !== '') {
-        $write('AUTH LOGIN');
-        if ($err = $expect('334')) {
-            fclose($fp);
-            return ['ok' => false, 'error' => $err];
+        // Disable SSL verification for localhost / same-server SMTP (cPanel)
+        if (in_array($mail->Host, ['localhost', '127.0.0.1'], true)) {
+            $mail->SMTPOptions = [
+                'ssl' => [
+                    'verify_peer'       => false,
+                    'verify_peer_name'  => false,
+                    'allow_self_signed' => true,
+                ],
+            ];
         }
-        $write(base64_encode($user));
-        if ($err = $expect('334')) {
-            fclose($fp);
-            return ['ok' => false, 'error' => $err];
+
+        $mail->setFrom($fromEmail, $fromName);
+        $mail->addAddress($to, (string)($cfg['to_name'] ?? ''));
+
+        if ($replyTo !== '' && filter_var($replyTo, FILTER_VALIDATE_EMAIL)) {
+            $mail->addReplyTo($replyTo, $replyName !== '' ? $replyName : $replyTo);
         }
-        $write(base64_encode($pass));
-        if ($err = $expect('235')) {
-            fclose($fp);
-            return ['ok' => false, 'error' => 'SMTP authentication failed: ' . $err];
-        }
-    }
 
-    $write('MAIL FROM:<' . $fromEmail . '>');
-    if ($err = $expect('250')) {
-        fclose($fp);
-        return ['ok' => false, 'error' => $err];
-    }
-    $write('RCPT TO:<' . $to . '>');
-    if ($err = $expect('250')) {
-        fclose($fp);
-        return ['ok' => false, 'error' => $err];
-    }
-    $write('DATA');
-    if ($err = $expect('354')) {
-        fclose($fp);
-        return ['ok' => false, 'error' => $err];
-    }
+        $mail->isHTML(true);
+        $mail->Subject = $subject;
+        $mail->Body    = $htmlBody;
+        $mail->AltBody = trim(strip_tags(str_replace(['<br>', '<br/>', '<br />'], "\n", $htmlBody)));
 
-    $encodedSubject = '=?UTF-8?B?' . base64_encode($subject) . '?=';
-    $message = 'Subject: ' . $encodedSubject . "\r\n" . $headers . "\r\n\r\n" . $htmlBody . "\r\n.";
-    $write($message);
-    if ($err = $expect('250')) {
-        fclose($fp);
-        return ['ok' => false, 'error' => $err];
+        $mail->send();
+        return ['ok' => true, 'error' => null];
+    } catch (\Throwable $e) {
+        $detail = isset($mail) && !empty($mail->ErrorInfo) ? $mail->ErrorInfo : $e->getMessage();
+        error_log('Affinity Villa mail error: ' . $detail);
+        return ['ok' => false, 'error' => $detail];
     }
-
-    $write('QUIT');
-    fclose($fp);
-    return ['ok' => true, 'error' => null];
 }
 
 /**
