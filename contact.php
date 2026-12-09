@@ -5,6 +5,14 @@ require_once __DIR__ . '/includes/header.php';
 $successMsg = '';
 $errorMsg = '';
 
+$formValues = [
+    'name'    => '',
+    'email'   => '',
+    'phone'   => '',
+    'subject' => '',
+    'message' => '',
+];
+
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if (!verifyCsrf($_POST['csrf_token'] ?? '')) {
         $errorMsg = 'Invalid security token. Please refresh and try again.';
@@ -15,22 +23,36 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $subject = trim($_POST['subject'] ?? '');
         $message = trim($_POST['message'] ?? '');
 
+        $formValues = compact('name', 'email', 'phone', 'subject', 'message');
+
         if ($name === '' || !filter_var($email, FILTER_VALIDATE_EMAIL) || $subject === '' || $message === '') {
             $errorMsg = 'Please fill in all required fields with a valid email address.';
         } else {
+            $mailResult = sendContactInquiryEmail($name, $email, $phone, $subject, $message);
+
+            // Keep a copy in admin messages when MySQL is available.
             $pdo = getDB();
             if ($pdo) {
-                $stmt = $pdo->prepare("INSERT INTO contact_messages (name, email, phone, subject, message) VALUES (:name, :email, :phone, :subject, :message)");
-                $stmt->execute([
-                    ':name'    => $name,
-                    ':email'   => $email,
-                    ':phone'   => $phone,
-                    ':subject' => $subject,
-                    ':message' => $message,
-                ]);
-                $successMsg = 'Thank you, ' . e($name) . '! Your inquiry has been received. Our Dickoya hospitality team will respond shortly.';
+                try {
+                    $stmt = $pdo->prepare("INSERT INTO contact_messages (name, email, phone, subject, message) VALUES (:name, :email, :phone, :subject, :message)");
+                    $stmt->execute([
+                        ':name'    => $name,
+                        ':email'   => $email,
+                        ':phone'   => $phone,
+                        ':subject' => $subject,
+                        ':message' => $message,
+                    ]);
+                } catch (Throwable $e) {
+                    error_log('Affinity Villa contact DB save failed: ' . $e->getMessage());
+                }
+            }
+
+            if ($mailResult['ok']) {
+                $successMsg = 'Thank you, ' . e($name) . '! Your message has been emailed to our team. We will respond shortly.';
+                $formValues = ['name' => '', 'email' => '', 'phone' => '', 'subject' => '', 'message' => ''];
             } else {
-                $errorMsg = 'Database connection is currently offline. Please reach us directly via WhatsApp at +94 77 755 4542.';
+                $errorMsg = 'We could not send your email right now. Please WhatsApp +94 77 755 4542 or email murshidmunzeer@gmail.com directly.';
+                error_log('Affinity Villa contact mail failed: ' . ($mailResult['error'] ?? 'unknown'));
             }
         }
     }
@@ -59,7 +81,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             <div class="avail-icon"><i class="fa-solid fa-location-dot"></i></div>
             <div>
               <strong style="color:var(--navy);display:block;">Villa Address</strong>
-              <span style="font-size:0.9rem;">53 Ottery Road, Dickoya, Hatton, Sri Lanka</span>
+              <span style="font-size:0.9rem;">Mandakini Lands, 53, Ottery Road, Dickoya, Hatton, Sri Lanka</span>
             </div>
           </div>
 
@@ -88,7 +110,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             style="border:0;"
             loading="lazy"
             referrerpolicy="no-referrer-when-downgrade"
-            src="https://www.google.com/maps?q=Affinity+Villa+Dickoya+Hatton+Sri+Lanka&output=embed">
+            src="https://www.google.com/maps?q=Mandakini+Lands+53+Ottery+Road+Dickoya+Hatton+Sri+Lanka&output=embed">
           </iframe>
         </div>
       </div>
@@ -110,28 +132,28 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
           <div class="form-group">
             <label class="form-label" for="name">Full Name *</label>
-            <input type="text" id="name" name="name" class="form-control" placeholder="e.g. Kasun Perera" required>
+            <input type="text" id="name" name="name" class="form-control" placeholder="e.g. Kasun Perera" value="<?= e($formValues['name']) ?>" required>
           </div>
 
           <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;">
             <div class="form-group">
               <label class="form-label" for="email">Email Address *</label>
-              <input type="email" id="email" name="email" class="form-control" placeholder="you@example.com" required>
+              <input type="email" id="email" name="email" class="form-control" placeholder="you@example.com" value="<?= e($formValues['email']) ?>" required>
             </div>
             <div class="form-group">
               <label class="form-label" for="phone">Phone / WhatsApp</label>
-              <input type="text" id="phone" name="phone" class="form-control" placeholder="+94 77 ...">
+              <input type="text" id="phone" name="phone" class="form-control" placeholder="+94 77 ..." value="<?= e($formValues['phone']) ?>">
             </div>
           </div>
 
           <div class="form-group">
             <label class="form-label" for="subject">Subject *</label>
-            <input type="text" id="subject" name="subject" class="form-control" placeholder="e.g. Family Booking Inquiry for Affinity Villa" required>
+            <input type="text" id="subject" name="subject" class="form-control" placeholder="e.g. Family Booking Inquiry for Affinity Villa" value="<?= e($formValues['subject']) ?>" required>
           </div>
 
           <div class="form-group">
             <label class="form-label" for="message">Message *</label>
-            <textarea id="message" name="message" rows="5" class="form-control" placeholder="Tell us about your preferred dates, number of guests, or any special requests..." required></textarea>
+            <textarea id="message" name="message" rows="5" class="form-control" placeholder="Tell us about your preferred dates, number of guests, or any special requests..." required><?= e($formValues['message']) ?></textarea>
           </div>
 
           <button type="submit" class="btn btn-primary" style="width:100%;">

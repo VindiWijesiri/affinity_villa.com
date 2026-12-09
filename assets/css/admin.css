@@ -34,10 +34,11 @@ body.admin-body {
 }
 
 .admin-brand img {
-  width: 42px;
-  height: 42px;
+  width: 52px;
+  height: 52px;
   border-radius: 50%;
-  object-fit: cover;
+  object-fit: contain;
+  background: #fff;
   border: 2px solid rgba(75, 196, 55, 0.55);
 }
 

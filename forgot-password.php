@@ -40,7 +40,7 @@ require_once __DIR__ . '/includes/header.php';
   <div class="container">
     <div class="card" style="max-width:520px;margin:0 auto;padding:38px;">
       <div style="text-align:center;margin-bottom:24px;">
-        <img src="<?= e(url('assets/images/logo.jpg')) ?>" alt="Affinity Villa Logo" style="width:68px;height:68px;border-radius:50%;margin:0 auto 14px;">
+        <img src="<?= e(logoUrl()) ?>" alt="Affinity Villa Dickoya Logo" style="width:96px;height:96px;border-radius:50%;object-fit:contain;background:#fff;margin:0 auto 14px;display:block;">
         <h2 style="font-size:1.8rem;margin-bottom:6px;">Forgot Your Password?</h2>
         <p style="font-size:0.92rem;">Enter your registered email address and we'll generate a secure reset link.</p>
       </div>

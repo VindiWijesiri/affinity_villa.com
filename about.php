@@ -22,7 +22,7 @@ $villa = getPrimaryVilla();
         <span class="eyebrow">Who We Are</span>
         <h2 class="section-title">A Sanctuary Built Around Family, Comfort &amp; Nature</h2>
         <p>
-          Located at <strong>53 Ottery Road, Dickoya, Hatton</strong> — roughly 6.5 km from Hatton Railway Station — Affinity Villa was envisioned as a peaceful hill-country haven where families, friends, and travelers can slow down and reconnect amidst Sri Lanka's emerald tea estates.
+          Located at <strong>Mandakini Lands, 53, Ottery Road, Dickoya, Hatton</strong> — roughly 6.5 km from Hatton Railway Station — Affinity Villa was envisioned as a peaceful hill-country haven where families, friends, and travelers can slow down and reconnect amidst Sri Lanka's emerald tea estates.
         </p>
         <p>
           Our promise is simple: an unforgettable stay filled with unparalleled comfort, convenience, and genuine Sri Lankan hospitality, all at a reasonable and affordable price. From the cool highland air on the terraces to warm evenings indoors, every detail is shaped around rest, privacy, and togetherness.
@@ -118,7 +118,7 @@ $villa = getPrimaryVilla();
           Guests often combine a stay here with tea estate visits, lakeside mornings, and evening rest on the terraces. English is spoken at the property, and our team is happy to help with directions, timing tips, and special requests before you arrive.
         </p>
         <ul class="about-checklist">
-          <li><i class="fa-solid fa-circle-check"></i> Address: 53 Ottery Road, Dickoya, Hatton</li>
+          <li><i class="fa-solid fa-circle-check"></i> Address: Mandakini Lands, 53, Ottery Road, Dickoya, Hatton</li>
           <li><i class="fa-solid fa-circle-check"></i> From <?= e(formatLkr($villa['price_per_night'])) ?> / night</li>
           <li><i class="fa-solid fa-circle-check"></i> <?= (int)$villa['bedrooms'] ?> bedrooms · <?= (int)$villa['bathrooms'] ?> bathrooms · up to <?= (int)$villa['max_guests'] ?> guests</li>
           <li><i class="fa-solid fa-circle-check"></i> Check-in 13:00–22:00 · Check-out 07:00–11:00</li>

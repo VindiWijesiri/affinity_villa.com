@@ -20,7 +20,7 @@ $gallery = [
 
 <section class="page-banner" style="background-image:url('<?= e(url($villa['image_path'])) ?>');">
   <div class="container">
-    <span class="eyebrow" style="color:#8ce67c;">53 Ottery Road • Dickoya • Hatton</span>
+    <span class="eyebrow" style="color:#8ce67c;">Mandakini Lands • 53, Ottery Road • Dickoya • Hatton</span>
     <h1>Affinity Villa Dikoya</h1>
     <p>Your perfect mountain retreat in Sri Lanka's mystic hill country — one exclusive villa, unforgettable stays.</p>
   </div>
@@ -39,7 +39,7 @@ $gallery = [
           Experience the epitome of tranquility at <strong>Affinity Villa Dikoya</strong>, cradled in the heart of Sri Lanka's mystic hill country. This is a <strong>single exclusive villa</strong> — your private sanctuary for peaceful solitude, family getaways, or a charming escape with friends. Every corner is designed to feel warm and welcoming, so the moment you arrive, the villa feels like a home away from home.
         </p>
         <p>
-          Located at <strong>53 Ottery Road, Dickoya</strong>, the villa sits among lush hills with mountain-view rooms, furnished balconies and terraces, a garden setting, and warm hospitality. Wake to cool highland air, watch mist drift across tea estates, and unwind on open terraces as evening lights glow against the hillside.
+          Located at <strong>Mandakini Lands, 53, Ottery Road, Dickoya</strong>, the villa sits among lush hills with mountain-view rooms, furnished balconies and terraces, a garden setting, and warm hospitality. Wake to cool highland air, watch mist drift across tea estates, and unwind on open terraces as evening lights glow against the hillside.
         </p>
         <p>
           Guests enjoy complimentary Wi‑Fi, free private parking, soundproofed rooms, private bathrooms with showers and toiletries, separate sitting and dining areas, and easy access to Hatton's iconic locales — including Christ Church Warleigh and Castlereagh Reservoir (about 6 km). Whether you cook together in the shared kitchen or request chef service for an authentic Sri Lankan feast, every meal can become part of the mountain experience.
@@ -334,7 +334,7 @@ window.VILLA_GALLERY = <?= json_encode(array_map(static function ($photo) {
       </div>
       <div class="card" style="padding:18px;background:var(--mint-bg);">
         <strong style="color:var(--navy);display:block;margin-bottom:6px;">Address</strong>
-        <p style="margin:0;font-size:0.92rem;">53 Ottery Road, Dickoya, Hatton, Central Province, Sri Lanka.</p>
+        <p style="margin:0;font-size:0.92rem;">Mandakini Lands, 53, Ottery Road, Dickoya, Hatton, Central Province, Sri Lanka.</p>
       </div>
       <div class="card" style="padding:18px;background:var(--mint-bg);">
         <strong style="color:var(--navy);display:block;margin-bottom:6px;">Breakfast</strong>

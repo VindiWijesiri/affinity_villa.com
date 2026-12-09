@@ -82,7 +82,7 @@ $navItems = [
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title><?= e($pageTitle ?? 'Admin — Affinity Villa') ?></title>
-  <link rel="icon" type="image/jpeg" href="<?= e(url('assets/images/logo.jpg')) ?>">
+  <link rel="icon" type="image/jpeg" href="<?= e(logoUrl()) ?>">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,600;0,700;1,500;1,600&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -96,7 +96,7 @@ $navItems = [
 
   <aside class="admin-sidebar" id="adminSidebar">
     <a href="<?= e(url('admin/index.php')) ?>" class="admin-brand">
-      <img src="<?= e(url('assets/images/logo.jpg')) ?>" alt="Affinity Villa">
+      <img src="<?= e(logoUrl()) ?>" alt="Affinity Villa Dickoya">
       <div class="admin-brand-text">
         <strong>Affinity Villa</strong>
         <span>Admin Console</span>

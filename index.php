@@ -65,7 +65,7 @@ $firstBanner = $heroBanners[0] ?? ['image_path' => 'assets/images/hero-villa.jpg
     <div class="hero-content">
       <div class="hero-location">
         <i class="fa-solid fa-location-dot" style="color:var(--green-bright);"></i>
-        DICKOYA, SRI LANKA
+        MANDAKINI LANDS · DICKOYA, SRI LANKA
       </div>
       <h1 class="hero-title">
         Welcome to<br>

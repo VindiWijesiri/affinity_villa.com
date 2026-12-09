@@ -72,7 +72,7 @@ require_once __DIR__ . '/includes/header.php';
     <div class="auth-card">
       <div class="auth-visual" style="background-image:url('<?= e(url('assets/images/villa-aerial.jpg')) ?>');">
         <div>
-          <img src="<?= e(url('assets/images/logo.jpg')) ?>" alt="Affinity Villa Logo" style="width:68px;height:68px;border-radius:50%;margin-bottom:18px;border:2px solid rgba(255,255,255,0.4);">
+          <img src="<?= e(logoUrl()) ?>" alt="Affinity Villa Dickoya Logo" style="width:96px;height:96px;border-radius:50%;object-fit:contain;background:#fff;margin-bottom:18px;border:2px solid rgba(255,255,255,0.4);">
           <span class="eyebrow" style="color:#8ce67c;">Guest Registration</span>
           <h2 style="color:#fff;font-size:2rem;margin-bottom:12px;">Join Affinity Villa</h2>
           <p style="color:rgba(255,255,255,0.85);font-size:0.95rem;">Create your guest account in seconds to reserve Affinity Villa Dikoya — our exclusive 4-bedroom hill-country retreat.</p>

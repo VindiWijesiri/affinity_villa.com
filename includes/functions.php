@@ -32,6 +32,15 @@ function url(string $path = ''): string {
 }
 
 /**
+ * Brand logo URL with cache-busting so logo updates show immediately.
+ */
+function logoUrl(): string {
+    $file = dirname(__DIR__) . '/assets/images/logo.jpg';
+    $v = is_file($file) ? (string)filemtime($file) : (string)time();
+    return url('assets/images/logo.jpg') . '?v=' . rawurlencode($v);
+}
+
+/**
  * CSRF Token helpers.
  */
 function csrfToken(): string {
@@ -113,7 +122,7 @@ function defaultVillaRow(): array {
         'name' => 'Affinity Villa Dikoya',
         'slug' => 'affinity-villa-dikoya',
         'tagline' => 'Mountain-View Villa Retreat in Dickoya, Sri Lanka',
-        'description' => 'Nestled in Dickoya\'s mystic hill country at 53 Ottery Road, Affinity Villa Dikoya is a single exclusive sanctuary with mountain-view rooms, furnished balconies, a shared kitchen, garden terraces, free Wi-Fi, free private parking, and chef service on request.',
+        'description' => 'Nestled in Dickoya\'s mystic hill country at Mandakini Lands, 53, Ottery Road, Affinity Villa Dikoya is a single exclusive sanctuary with mountain-view rooms, furnished balconies, a shared kitchen, garden terraces, free Wi-Fi, free private parking, and chef service on request.',
         'bedrooms' => 4,
         'bathrooms' => 4,
         'max_guests' => 10,
@@ -357,4 +366,226 @@ function getApprovedTestimonials(int $limit = 12): array {
             'created_at' => date('Y-m-d H:i:s'),
         ],
     ];
+}
+
+/**
+ * Load mail configuration.
+ */
+function mailConfig(): array {
+    static $config = null;
+    if ($config === null) {
+        $path = __DIR__ . '/../config/mail.php';
+        $config = file_exists($path) ? require $path : [];
+    }
+    return $config;
+}
+
+/**
+ * Send an HTML email via optional SMTP or PHP mail().
+ *
+ * @return array{ok:bool,error:?string}
+ */
+function sendMail(string $to, string $subject, string $htmlBody, string $replyTo = '', string $replyName = ''): array {
+    $cfg = mailConfig();
+    $fromEmail = $cfg['from_email'] ?? 'info@affinityvilla.com';
+    $fromName  = $cfg['from_name'] ?? 'Affinity Villa Website';
+    $smtp      = $cfg['smtp'] ?? [];
+
+    $headers = [
+        'MIME-Version: 1.0',
+        'Content-Type: text/html; charset=UTF-8',
+        'From: ' . encodeMailAddress($fromName, $fromEmail),
+        'X-Mailer: AffinityVilla-PHP/' . PHP_VERSION,
+    ];
+    if ($replyTo !== '' && filter_var($replyTo, FILTER_VALIDATE_EMAIL)) {
+        $headers[] = 'Reply-To: ' . encodeMailAddress($replyName !== '' ? $replyName : $replyTo, $replyTo);
+    }
+
+    $headerStr = implode("\r\n", $headers);
+    $host = trim((string)($smtp['host'] ?? ''));
+
+    if ($host !== '') {
+        return sendMailSmtp(
+            $to,
+            $subject,
+            $htmlBody,
+            $headerStr,
+            $fromEmail,
+            $smtp
+        );
+    }
+
+    $encodedSubject = '=?UTF-8?B?' . base64_encode($subject) . '?=';
+    $ok = @mail($to, $encodedSubject, $htmlBody, $headerStr, '-f' . $fromEmail);
+    return [
+        'ok'    => (bool)$ok,
+        'error' => $ok ? null : 'The mail server rejected the message. Please try WhatsApp or configure SMTP in config/mail.php.',
+    ];
+}
+
+function encodeMailAddress(string $name, string $email): string {
+    $safeName = trim(str_replace(["\r", "\n"], '', $name));
+    if ($safeName === '') {
+        return $email;
+    }
+    return '=?UTF-8?B?' . base64_encode($safeName) . '?= <' . $email . '>';
+}
+
+/**
+ * Minimal SMTP client (AUTH LOGIN) for hosts / XAMPP that need SMTP.
+ *
+ * @return array{ok:bool,error:?string}
+ */
+function sendMailSmtp(string $to, string $subject, string $htmlBody, string $headers, string $fromEmail, array $smtp): array {
+    $host = $smtp['host'] ?? '';
+    $port = (int)($smtp['port'] ?? 587);
+    $enc  = strtolower((string)($smtp['encryption'] ?? 'tls'));
+    $user = (string)($smtp['username'] ?? '');
+    $pass = (string)($smtp['password'] ?? '');
+
+    $remote = ($enc === 'ssl' ? 'ssl://' : '') . $host;
+    $errno = 0;
+    $errstr = '';
+    $fp = @fsockopen($remote, $port, $errno, $errstr, 20);
+    if (!$fp) {
+        return ['ok' => false, 'error' => "SMTP connection failed ({$errno}): {$errstr}"];
+    }
+    stream_set_timeout($fp, 20);
+
+    $read = function () use ($fp): string {
+        $data = '';
+        while ($line = fgets($fp, 515)) {
+            $data .= $line;
+            if (isset($line[3]) && $line[3] === ' ') {
+                break;
+            }
+        }
+        return $data;
+    };
+    $expect = function (string $code) use ($read): ?string {
+        $resp = $read();
+        if (!str_starts_with($resp, $code)) {
+            return trim($resp) ?: 'Unexpected SMTP response';
+        }
+        return null;
+    };
+    $write = function (string $cmd) use ($fp): void {
+        fwrite($fp, $cmd . "\r\n");
+    };
+
+    if ($err = $expect('220')) {
+        fclose($fp);
+        return ['ok' => false, 'error' => $err];
+    }
+
+    $write('EHLO affinityvilla.local');
+    if ($err = $expect('250')) {
+        fclose($fp);
+        return ['ok' => false, 'error' => $err];
+    }
+
+    if ($enc === 'tls') {
+        $write('STARTTLS');
+        if ($err = $expect('220')) {
+            fclose($fp);
+            return ['ok' => false, 'error' => $err];
+        }
+        if (!stream_socket_enable_crypto($fp, true, STREAM_CRYPTO_METHOD_TLS_CLIENT)) {
+            fclose($fp);
+            return ['ok' => false, 'error' => 'TLS negotiation failed'];
+        }
+        $write('EHLO affinityvilla.local');
+        if ($err = $expect('250')) {
+            fclose($fp);
+            return ['ok' => false, 'error' => $err];
+        }
+    }
+
+    if ($user !== '') {
+        $write('AUTH LOGIN');
+        if ($err = $expect('334')) {
+            fclose($fp);
+            return ['ok' => false, 'error' => $err];
+        }
+        $write(base64_encode($user));
+        if ($err = $expect('334')) {
+            fclose($fp);
+            return ['ok' => false, 'error' => $err];
+        }
+        $write(base64_encode($pass));
+        if ($err = $expect('235')) {
+            fclose($fp);
+            return ['ok' => false, 'error' => 'SMTP authentication failed: ' . $err];
+        }
+    }
+
+    $write('MAIL FROM:<' . $fromEmail . '>');
+    if ($err = $expect('250')) {
+        fclose($fp);
+        return ['ok' => false, 'error' => $err];
+    }
+    $write('RCPT TO:<' . $to . '>');
+    if ($err = $expect('250')) {
+        fclose($fp);
+        return ['ok' => false, 'error' => $err];
+    }
+    $write('DATA');
+    if ($err = $expect('354')) {
+        fclose($fp);
+        return ['ok' => false, 'error' => $err];
+    }
+
+    $encodedSubject = '=?UTF-8?B?' . base64_encode($subject) . '?=';
+    $message = 'Subject: ' . $encodedSubject . "\r\n" . $headers . "\r\n\r\n" . $htmlBody . "\r\n.";
+    $write($message);
+    if ($err = $expect('250')) {
+        fclose($fp);
+        return ['ok' => false, 'error' => $err];
+    }
+
+    $write('QUIT');
+    fclose($fp);
+    return ['ok' => true, 'error' => null];
+}
+
+/**
+ * Email a contact-form inquiry to the villa inbox.
+ *
+ * @return array{ok:bool,error:?string}
+ */
+function sendContactInquiryEmail(string $name, string $email, string $phone, string $subject, string $message): array {
+    $cfg = mailConfig();
+    $to = $cfg['to_email'] ?? 'murshidmunzeer@gmail.com';
+
+    $safeName    = e($name);
+    $safeEmail   = e($email);
+    $safePhone   = e($phone !== '' ? $phone : 'Not provided');
+    $safeSubject = e($subject);
+    $safeMessage = nl2br(e($message));
+    $when        = e(date('Y-m-d H:i:s'));
+
+    $html = <<<HTML
+<!DOCTYPE html>
+<html>
+<body style="font-family:Arial,Helvetica,sans-serif;color:#1a1a1a;line-height:1.5;">
+  <h2 style="color:#0b2a3d;">New Affinity Villa inquiry</h2>
+  <p style="margin:0 0 16px;">A guest submitted the contact form on the website.</p>
+  <table cellpadding="8" cellspacing="0" style="border-collapse:collapse;width:100%;max-width:640px;">
+    <tr style="background:#f4f7f5;"><td style="width:140px;"><strong>Name</strong></td><td>{$safeName}</td></tr>
+    <tr><td><strong>Email</strong></td><td><a href="mailto:{$safeEmail}">{$safeEmail}</a></td></tr>
+    <tr style="background:#f4f7f5;"><td><strong>Phone / WhatsApp</strong></td><td>{$safePhone}</td></tr>
+    <tr><td><strong>Subject</strong></td><td>{$safeSubject}</td></tr>
+    <tr style="background:#f4f7f5;"><td><strong>Submitted</strong></td><td>{$when}</td></tr>
+  </table>
+  <div style="margin-top:20px;padding:16px;background:#f8faf9;border-left:4px solid #359b24;">
+    <strong>Message</strong>
+    <p style="margin:10px 0 0;">{$safeMessage}</p>
+  </div>
+  <p style="margin-top:24px;font-size:12px;color:#666;">Reply directly to this email to respond to the guest.</p>
+</body>
+</html>
+HTML;
+
+    $mailSubject = 'Affinity Villa Inquiry: ' . $subject;
+    return sendMail($to, $mailSubject, $html, $email, $name);
 }

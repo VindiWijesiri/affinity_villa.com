@@ -10,11 +10,11 @@ $flash = getFlash();
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title><?= e($pageTitle ?? 'Affinity Villa — Your Perfect Retreat in Dickoya, Sri Lanka') ?></title>
-  <meta name="description" content="Affinity Villa Dikoya in Sri Lanka — one exclusive four-bedroom mountain villa with breathtaking views, free Wi-Fi, private parking, chef service, and warm hospitality.">
-  <link rel="icon" type="image/jpeg" href="<?= e(url('assets/images/logo.jpg')) ?>">
+  <meta name="description" content="Affinity Villa Dikoya at Mandakini Lands, 53, Ottery Road, Dickoya, Hatton, Sri Lanka — one exclusive four-bedroom mountain villa with breathtaking views, free Wi-Fi, private parking, chef service, and warm hospitality.">
+  <link rel="icon" type="image/jpeg" href="<?= e(logoUrl()) ?>">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,600;0,700;1,500;1,600&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@700;800&family=Playfair+Display:ital,wght@0,600;0,700;1,500;1,600&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
   <link rel="stylesheet" href="<?= e(url('assets/css/style.css')) ?>">
 </head>
@@ -22,13 +22,12 @@ $flash = getFlash();
 
 <?php if ($currentPage === 'index.php'): ?>
 <div id="homeLoader" class="home-loader" aria-live="polite" aria-busy="true">
-  <div class="home-loader-bg" style="background-image:url('<?= e(url('assets/images/villa/gallery-07.jpg')) ?>');"></div>
+  <div class="home-loader-bg home-loader-bg--brand"></div>
   <div class="home-loader-overlay"></div>
   <div class="home-loader-inner">
-    <div class="home-loader-media">
-      <img src="<?= e(url('assets/images/villa/gallery-04.jpg')) ?>" alt="Affinity Villa Dikoya" class="home-loader-villa">
+    <div class="home-loader-media home-loader-media--logo">
       <div class="home-loader-ring"></div>
-      <img src="<?= e(url('assets/images/logo.jpg')) ?>" alt="Affinity Villa Logo" class="home-loader-logo">
+      <img src="<?= e(logoUrl()) ?>" alt="Affinity Villa Dickoya Logo" class="home-loader-logo home-loader-logo--hero">
     </div>
     <div class="home-loader-text">
       <strong>Affinity Villa Dikoya</strong>
@@ -42,7 +41,7 @@ $flash = getFlash();
 <header class="site-header">
   <div class="container nav-inner">
     <a href="<?= e(url('index.php')) ?>" class="brand-logo">
-      <img src="<?= e(url('assets/images/logo.jpg')) ?>" alt="Affinity Villa Logo">
+      <img src="<?= e(logoUrl()) ?>" alt="Affinity Villa Dickoya">
       <div class="brand-text">
         <span class="brand-name">Affinity <span>Villa</span></span>
         <span class="brand-sub">Dickoya • Sri Lanka</span>

@@ -2,7 +2,7 @@
   <div class="container">
     <div class="footer-grid">
       <div class="footer-brand">
-        <img src="<?= e(url('assets/images/logo.jpg')) ?>" alt="Affinity Villa Logo">
+        <img src="<?= e(logoUrl()) ?>" alt="Affinity Villa Dickoya Logo">
         <p class="footer-brand-text">Affinity Villa Dikoya — exclusive 4-bedroom mountain retreat in Sri Lanka's hill country.</p>
         <div class="footer-socials">
           <a href="https://wa.me/94777554542" target="_blank" rel="noopener" aria-label="WhatsApp"><i class="fa-brands fa-whatsapp"></i></a>
@@ -37,7 +37,7 @@
         <h4 class="footer-title">Contact</h4>
         <div class="footer-contact-item">
           <i class="fa-solid fa-location-dot"></i>
-          <span>53 Ottery Road, Dickoya, Hatton</span>
+          <span>Mandakini Lands, 53, Ottery Road, Dickoya, Hatton</span>
         </div>
         <div class="footer-contact-item">
           <i class="fa-solid fa-phone"></i>
