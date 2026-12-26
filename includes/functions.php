@@ -403,7 +403,7 @@ function mailConfig(): array {
  *
  * @return array{ok:bool,error:?string}
  */
-function sendMail(string $to, string $subject, string $htmlBody, string $replyTo = '', string $replyName = ''): array {
+function sendMail(string $to, string $subject, string $htmlBody, string $replyTo = '', string $replyName = '', string $toName = ''): array {
     $cfg = mailConfig();
     $fromEmail = $cfg['from_email'];
     $fromName  = $cfg['from_name'];
@@ -455,7 +455,11 @@ function sendMail(string $to, string $subject, string $htmlBody, string $replyTo
         }
 
         $mail->setFrom($fromEmail, $fromName);
-        $mail->addAddress($to, (string)($cfg['to_name'] ?? ''));
+        if ($toName !== '') {
+            $mail->addAddress($to, $toName);
+        } else {
+            $mail->addAddress($to);
+        }
 
         if ($replyTo !== '' && filter_var($replyTo, FILTER_VALIDATE_EMAIL)) {
             $mail->addReplyTo($replyTo, $replyName !== '' ? $replyName : $replyTo);
@@ -514,5 +518,163 @@ function sendContactInquiryEmail(string $name, string $email, string $phone, str
 HTML;
 
     $mailSubject = 'Affinity Villa Inquiry: ' . $subject;
-    return sendMail($to, $mailSubject, $html, $email, $name);
+    return sendMail($to, $mailSubject, $html, $email, $name, (string)($cfg['to_name'] ?? 'Affinity Villa'));
+}
+
+/**
+ * Email villa staff when a guest confirms a booking.
+ *
+ * @param array{
+ *   booking_ref:string,
+ *   villa_name:string,
+ *   check_in:string,
+ *   check_out:string,
+ *   guests:int,
+ *   nights:int,
+ *   total_price:float,
+ *   special_requests?:string,
+ *   guest_name:string,
+ *   guest_email:string,
+ *   guest_phone?:string
+ * } $booking
+ * @return array{ok:bool,error:?string}
+ */
+function sendBookingNotificationEmail(array $booking): array {
+    $cfg = mailConfig();
+    $to = $cfg['to_email'] ?? 'murshidmunzeer@gmail.com';
+
+    $ref      = e($booking['booking_ref'] ?? '');
+    $villa    = e($booking['villa_name'] ?? 'Affinity Villa Dikoya');
+    $checkIn  = e($booking['check_in'] ?? '');
+    $checkOut = e($booking['check_out'] ?? '');
+    $guests   = (int)($booking['guests'] ?? 0);
+    $nights   = (int)($booking['nights'] ?? 0);
+    $total    = number_format((float)($booking['total_price'] ?? 0), 2);
+    $requests = trim((string)($booking['special_requests'] ?? ''));
+    $safeReq  = $requests !== '' ? nl2br(e($requests)) : 'None';
+
+    $guestName  = e($booking['guest_name'] ?? 'Guest');
+    $guestEmail = e($booking['guest_email'] ?? '');
+    $guestPhone = e(trim((string)($booking['guest_phone'] ?? '')) !== '' ? $booking['guest_phone'] : 'Not provided');
+    $when       = e(date('Y-m-d H:i:s'));
+
+    $html = <<<HTML
+<!DOCTYPE html>
+<html>
+<body style="font-family:Arial,Helvetica,sans-serif;color:#1a1a1a;line-height:1.5;">
+  <h2 style="color:#0b2a3d;">New Affinity Villa booking</h2>
+  <p style="margin:0 0 16px;">A guest confirmed a reservation on the website.</p>
+
+  <h3 style="color:#359b24;margin:0 0 8px;font-size:1rem;">Client details</h3>
+  <table cellpadding="8" cellspacing="0" style="border-collapse:collapse;width:100%;max-width:640px;margin-bottom:20px;">
+    <tr style="background:#f4f7f5;"><td style="width:160px;"><strong>Name</strong></td><td>{$guestName}</td></tr>
+    <tr><td><strong>Email</strong></td><td><a href="mailto:{$guestEmail}">{$guestEmail}</a></td></tr>
+    <tr style="background:#f4f7f5;"><td><strong>Phone / WhatsApp</strong></td><td>{$guestPhone}</td></tr>
+  </table>
+
+  <h3 style="color:#359b24;margin:0 0 8px;font-size:1rem;">Booking details</h3>
+  <table cellpadding="8" cellspacing="0" style="border-collapse:collapse;width:100%;max-width:640px;">
+    <tr style="background:#f4f7f5;"><td style="width:160px;"><strong>Reference</strong></td><td>{$ref}</td></tr>
+    <tr><td><strong>Villa</strong></td><td>{$villa}</td></tr>
+    <tr style="background:#f4f7f5;"><td><strong>Check-in</strong></td><td>{$checkIn}</td></tr>
+    <tr><td><strong>Check-out</strong></td><td>{$checkOut}</td></tr>
+    <tr style="background:#f4f7f5;"><td><strong>Nights</strong></td><td>{$nights}</td></tr>
+    <tr><td><strong>Guests</strong></td><td>{$guests}</td></tr>
+    <tr style="background:#f4f7f5;"><td><strong>Total price</strong></td><td>LKR {$total}</td></tr>
+    <tr><td><strong>Booked at</strong></td><td>{$when}</td></tr>
+  </table>
+
+  <div style="margin-top:20px;padding:16px;background:#f8faf9;border-left:4px solid #359b24;">
+    <strong>Special requests</strong>
+    <p style="margin:10px 0 0;">{$safeReq}</p>
+  </div>
+  <p style="margin-top:24px;font-size:12px;color:#666;">Reply directly to this email to contact the guest.</p>
+</body>
+</html>
+HTML;
+
+    $mailSubject = 'New Affinity Villa Booking: ' . ($booking['booking_ref'] ?? 'Reservation');
+    return sendMail($to, $mailSubject, $html, (string)($booking['guest_email'] ?? ''), (string)($booking['guest_name'] ?? ''), (string)($cfg['to_name'] ?? 'Affinity Villa'));
+}
+
+/**
+ * Email the guest a confirmation with their booking details.
+ *
+ * @param array{
+ *   booking_ref:string,
+ *   villa_name:string,
+ *   check_in:string,
+ *   check_out:string,
+ *   guests:int,
+ *   nights:int,
+ *   total_price:float,
+ *   special_requests?:string,
+ *   guest_name:string,
+ *   guest_email:string,
+ *   guest_phone?:string
+ * } $booking
+ * @return array{ok:bool,error:?string}
+ */
+function sendBookingConfirmationEmail(array $booking): array {
+    $guestEmailRaw = trim((string)($booking['guest_email'] ?? ''));
+    if ($guestEmailRaw === '' || !filter_var($guestEmailRaw, FILTER_VALIDATE_EMAIL)) {
+        return ['ok' => false, 'error' => 'Invalid or missing guest email address.'];
+    }
+
+    $cfg = mailConfig();
+    $replyTo   = (string)($cfg['to_email'] ?? 'murshidmunzeer@gmail.com');
+    $replyName = (string)($cfg['to_name'] ?? 'Affinity Villa');
+
+    $guestNameRaw = trim((string)($booking['guest_name'] ?? 'Guest'));
+    $guestName    = e($guestNameRaw !== '' ? $guestNameRaw : 'Guest');
+    $ref          = e($booking['booking_ref'] ?? '');
+    $villa        = e($booking['villa_name'] ?? 'Affinity Villa Dikoya');
+    $checkIn      = e($booking['check_in'] ?? '');
+    $checkOut     = e($booking['check_out'] ?? '');
+    $guests       = (int)($booking['guests'] ?? 0);
+    $nights       = (int)($booking['nights'] ?? 0);
+    $total        = number_format((float)($booking['total_price'] ?? 0), 2);
+    $requests     = trim((string)($booking['special_requests'] ?? ''));
+    $safeReq      = $requests !== '' ? nl2br(e($requests)) : 'None';
+    $when         = e(date('Y-m-d H:i:s'));
+
+    $html = <<<HTML
+<!DOCTYPE html>
+<html>
+<body style="font-family:Arial,Helvetica,sans-serif;color:#1a1a1a;line-height:1.5;">
+  <h2 style="color:#0b2a3d;">Your Affinity Villa booking is confirmed!</h2>
+  <p style="margin:0 0 12px;">Hi {$guestName},</p>
+  <p style="margin:0 0 18px;">Thank you for booking with us. We look forward to welcoming you to {$villa} in Dickoya. Here are your reservation details:</p>
+
+  <h3 style="color:#359b24;margin:0 0 8px;font-size:1rem;">Booking summary</h3>
+  <table cellpadding="8" cellspacing="0" style="border-collapse:collapse;width:100%;max-width:640px;">
+    <tr style="background:#f4f7f5;"><td style="width:160px;"><strong>Reference</strong></td><td>{$ref}</td></tr>
+    <tr><td><strong>Villa</strong></td><td>{$villa}</td></tr>
+    <tr style="background:#f4f7f5;"><td><strong>Check-in</strong></td><td>{$checkIn} (13:00 – 22:00)</td></tr>
+    <tr><td><strong>Check-out</strong></td><td>{$checkOut} (07:00 – 11:00)</td></tr>
+    <tr style="background:#f4f7f5;"><td><strong>Nights</strong></td><td>{$nights}</td></tr>
+    <tr><td><strong>Guests</strong></td><td>{$guests}</td></tr>
+    <tr style="background:#f4f7f5;"><td><strong>Total price</strong></td><td>LKR {$total}</td></tr>
+    <tr><td><strong>Status</strong></td><td>Confirmed</td></tr>
+    <tr style="background:#f4f7f5;"><td><strong>Booked at</strong></td><td>{$when}</td></tr>
+  </table>
+
+  <div style="margin-top:20px;padding:16px;background:#f8faf9;border-left:4px solid #359b24;">
+    <strong>Special requests</strong>
+    <p style="margin:10px 0 0;">{$safeReq}</p>
+  </div>
+
+  <div style="margin-top:20px;padding:16px;background:#f4f7f5;border-radius:6px;max-width:640px;">
+    <strong>Villa address &amp; contact</strong><br>
+    Mandakini Lands, 53, Ottery Road, Dickoya, Hatton, Sri Lanka<br>
+    Phone / WhatsApp: <a href="tel:+94777554542">+94 77 755 4542</a>
+  </div>
+
+  <p style="margin-top:24px;font-size:12px;color:#666;">If you have any questions or need to update your arrival time, simply reply to this email or contact us on WhatsApp.</p>
+</body>
+</html>
+HTML;
+
+    $mailSubject = 'Booking Confirmed: ' . ($booking['booking_ref'] ?? 'Reservation') . ' — Affinity Villa';
+    return sendMail($guestEmailRaw, $mailSubject, $html, $replyTo, $replyName, $guestNameRaw);
 }

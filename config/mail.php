@@ -22,6 +22,6 @@ define('MAIL_FROM_EMAIL', 'info@affinityvilla.com');
 define('MAIL_FROM_NAME', 'Affinity Villa Website');
 define('MAIL_ENCRYPTION', ''); // Empty = auto-detect (SMTPAutoTLS will try TLS if available)
 
-// Where contact-form inquiries are delivered
+// Where contact-form inquiries AND new booking alerts are delivered
 define('MAIL_TO_EMAIL', 'murshidmunzeer@gmail.com');
 define('MAIL_TO_NAME', 'Affinity Villa');

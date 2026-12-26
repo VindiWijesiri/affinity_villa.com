@@ -6,7 +6,7 @@
         <p class="footer-brand-text">Affinity Villa Dikoya — exclusive 4-bedroom mountain retreat in Sri Lanka's hill country.</p>
         <div class="footer-socials">
           <a href="https://wa.me/94777554542" target="_blank" rel="noopener" aria-label="WhatsApp"><i class="fa-brands fa-whatsapp"></i></a>
-          <a href="https://www.facebook.com/chandilagroups/" target="_blank" rel="noopener" aria-label="Facebook"><i class="fa-brands fa-facebook-f"></i></a>
+          <a href="https://www.facebook.com/p/Affinity-Villa-100088236128795/" target="_blank" rel="noopener" aria-label="Facebook"><i class="fa-brands fa-facebook-f"></i></a>
           <a href="tel:+94777554542" aria-label="Phone"><i class="fa-solid fa-phone"></i></a>
         </div>
       </div>

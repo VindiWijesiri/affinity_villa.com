@@ -72,7 +72,41 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['confirm_booking'])) {
                     ':req'    => $specialReq,
                 ]);
 
-                setFlash('success', "Booking Confirmed! Your reference is {$bookingRef}. We look forward to welcoming you to Dickoya.");
+                // Notify villa inbox and send confirmation email to the guest
+                $guestStmt = $pdo->prepare('SELECT full_name, email, phone FROM users WHERE id = :id LIMIT 1');
+                $guestStmt->execute([':id' => (int)$_SESSION['user_id']]);
+                $guest = $guestStmt->fetch() ?: [];
+
+                $bookingMailData = [
+                    'booking_ref'      => $bookingRef,
+                    'villa_name'       => (string)($chosen['name'] ?? 'Affinity Villa Dikoya'),
+                    'check_in'         => $checkIn,
+                    'check_out'        => $checkOut,
+                    'guests'           => $guests,
+                    'nights'           => $nights,
+                    'total_price'      => $totalPrice,
+                    'special_requests' => $specialReq,
+                    'guest_name'       => (string)($guest['full_name'] ?? ($_SESSION['user_name'] ?? 'Guest')),
+                    'guest_email'      => (string)($guest['email'] ?? ($_SESSION['user_email'] ?? '')),
+                    'guest_phone'      => (string)($guest['phone'] ?? ''),
+                ];
+
+                $ownerMailResult = sendBookingNotificationEmail($bookingMailData);
+                if (!$ownerMailResult['ok']) {
+                    error_log('Affinity Villa booking owner mail failed [' . $bookingRef . ']: ' . ($ownerMailResult['error'] ?? 'unknown'));
+                }
+
+                $guestMailResult = sendBookingConfirmationEmail($bookingMailData);
+                if (!$guestMailResult['ok']) {
+                    error_log('Affinity Villa booking guest mail failed [' . $bookingRef . ']: ' . ($guestMailResult['error'] ?? 'unknown'));
+                }
+
+                $flashMsg = "Booking Confirmed! Your reference is {$bookingRef}.";
+                if ($guestMailResult['ok']) {
+                    $flashMsg .= " A confirmation email has been sent to {$bookingMailData['guest_email']}.";
+                }
+                $flashMsg .= " We look forward to welcoming you to Dickoya.";
+                setFlash('success', $flashMsg);
                 header('Location: ' . url('my-bookings.php'));
                 exit;
             }
