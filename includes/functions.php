@@ -125,11 +125,31 @@ function defaultVillaRow(): array {
         'description' => 'Nestled in Dickoya\'s mystic hill country at Mandakini Lands, 53, Ottery Road, Affinity Villa Dikoya is a single exclusive sanctuary with mountain-view rooms, furnished balconies, a shared kitchen, garden terraces, free Wi-Fi, free private parking, and chef service on request.',
         'bedrooms' => 4,
         'bathrooms' => 4,
-        'max_guests' => 10,
+        'max_guests' => 12,
         'price_per_night' => 45000.00,
         'image_path' => 'assets/images/villa/gallery-07.jpg',
         'is_active' => 1,
     ];
+}
+
+/**
+ * Ensure the single Affinity Villa record uses the updated 12-guest capacity.
+ */
+function ensureVillaMaxGuests(?PDO $pdo = null): void {
+    static $done = false;
+    if ($done) {
+        return;
+    }
+    $pdo = $pdo ?: getDB();
+    if (!$pdo) {
+        return;
+    }
+    $done = true;
+    try {
+        $pdo->exec("UPDATE villas SET max_guests = 12 WHERE slug = 'affinity-villa-dikoya' AND max_guests = 10");
+    } catch (\Throwable $e) {
+        // Ignore if table is not yet initialized
+    }
 }
 
 /**
@@ -138,6 +158,7 @@ function defaultVillaRow(): array {
 function getAllVillas(): array {
     $pdo = getDB();
     if ($pdo) {
+        ensureVillaMaxGuests($pdo);
         $stmt = $pdo->query("SELECT * FROM villas WHERE is_active = 1 ORDER BY id ASC");
         $rows = $stmt->fetchAll();
         if (!empty($rows)) {
@@ -677,4 +698,95 @@ HTML;
 
     $mailSubject = 'Booking Confirmed: ' . ($booking['booking_ref'] ?? 'Reservation') . ' — Affinity Villa';
     return sendMail($guestEmailRaw, $mailSubject, $html, $replyTo, $replyName, $guestNameRaw);
+}
+
+/**
+ * Email a 6-digit OTP code to verify a new guest's email address during registration.
+ *
+ * @return array{ok:bool,error:?string}
+ */
+function sendRegistrationOtpEmail(string $email, string $name, string $otp, int $expiresMinutes = 10): array {
+    $emailRaw = trim($email);
+    if ($emailRaw === '' || !filter_var($emailRaw, FILTER_VALIDATE_EMAIL)) {
+        return ['ok' => false, 'error' => 'Invalid email address.'];
+    }
+
+    $cfg = mailConfig();
+    $replyTo   = (string)($cfg['to_email'] ?? 'murshidmunzeer@gmail.com');
+    $replyName = (string)($cfg['to_name'] ?? 'Affinity Villa');
+
+    $safeName = e(trim($name) !== '' ? trim($name) : 'Guest');
+    $safeOtp  = e($otp);
+    $safeMins = (int)$expiresMinutes;
+
+    $html = <<<HTML
+<!DOCTYPE html>
+<html>
+<body style="font-family:Arial,Helvetica,sans-serif;color:#1a1a1a;line-height:1.5;">
+  <h2 style="color:#0b2a3d;">Verify your email address</h2>
+  <p style="margin:0 0 12px;">Hi {$safeName},</p>
+  <p style="margin:0 0 18px;">Use the verification code below to complete your Affinity Villa account registration:</p>
+
+  <div style="margin:20px 0;padding:18px 24px;background:#f2f7f4;border:1px solid #d7e7dc;border-radius:10px;display:inline-block;">
+    <span style="font-size:28px;font-weight:bold;letter-spacing:8px;color:#0b2a3d;">{$safeOtp}</span>
+  </div>
+
+  <p style="margin:0 0 12px;">This code will expire in <strong>{$safeMins} minutes</strong>.</p>
+  <p style="margin-top:24px;font-size:12px;color:#666;">If you did not request this account, you can safely ignore this email.</p>
+</body>
+</html>
+HTML;
+
+    $mailSubject = 'Affinity Villa Email Verification Code: ' . $otp;
+    return sendMail($emailRaw, $mailSubject, $html, $replyTo, $replyName, trim($name));
+}
+
+/**
+ * Email a welcome confirmation after a guest creates an account successfully.
+ *
+ * @return array{ok:bool,error:?string}
+ */
+function sendAccountCreatedEmail(string $email, string $name): array {
+    $emailRaw = trim($email);
+    if ($emailRaw === '' || !filter_var($emailRaw, FILTER_VALIDATE_EMAIL)) {
+        return ['ok' => false, 'error' => 'Invalid email address.'];
+    }
+
+    $cfg = mailConfig();
+    $replyTo   = (string)($cfg['to_email'] ?? 'murshidmunzeer@gmail.com');
+    $replyName = (string)($cfg['to_name'] ?? 'Affinity Villa');
+
+    $safeName  = e(trim($name) !== '' ? trim($name) : 'Guest');
+    $safeEmail = e($emailRaw);
+    $when      = e(date('Y-m-d H:i:s'));
+
+    $html = <<<HTML
+<!DOCTYPE html>
+<html>
+<body style="font-family:Arial,Helvetica,sans-serif;color:#1a1a1a;line-height:1.5;">
+  <h2 style="color:#0b2a3d;">Welcome to Affinity Villa!</h2>
+  <p style="margin:0 0 12px;">Hi {$safeName},</p>
+  <p style="margin:0 0 16px;">Your account has been created successfully and your email address has been verified.</p>
+
+  <div style="margin:18px 0;padding:16px;background:#f4f7f5;border-left:4px solid #359b24;max-width:600px;">
+    <strong>Account status:</strong> Active &amp; Verified<br>
+    <strong>Registered email:</strong> {$safeEmail}<br>
+    <strong>Created on:</strong> {$when}
+  </div>
+
+  <p style="margin:0 0 12px;">You can now sign in to check live availability, reserve Affinity Villa Dikoya (up to 12 guests), and manage your upcoming stays.</p>
+
+  <div style="margin-top:20px;padding:16px;background:#f4f7f5;border-radius:6px;max-width:600px;">
+    <strong>Need help?</strong><br>
+    Mandakini Lands, 53, Ottery Road, Dickoya, Hatton, Sri Lanka<br>
+    Phone / WhatsApp: <a href="tel:+94777554542">+94 77 755 4542</a>
+  </div>
+
+  <p style="margin-top:24px;font-size:12px;color:#666;">We look forward to welcoming you to Dickoya!</p>
+</body>
+</html>
+HTML;
+
+    $mailSubject = 'Welcome to Affinity Villa — Account Created Successfully';
+    return sendMail($emailRaw, $mailSubject, $html, $replyTo, $replyName, trim($name));
 }

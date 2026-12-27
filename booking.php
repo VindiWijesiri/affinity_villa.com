@@ -118,6 +118,20 @@ $villas = checkVillaAvailability($checkIn, $checkOut, $guests);
 $availableCount = count(array_filter($villas, static fn($v) => !empty($v['is_available'])));
 $datesValid = $inDate && $outDate && $outDate > $inDate;
 $checkoutMin = $inDate ? (clone $inDate)->modify('+1 day')->format('Y-m-d') : $today;
+$isFiltered = isset($_GET['check_in']) || isset($_GET['check_out']) || isset($_GET['guests']);
+$showUnavailableOverlay = ($_SERVER['REQUEST_METHOD'] !== 'POST') && $isFiltered && $datesValid && $availableCount === 0 && !empty($villas);
+$unavailableTitle = 'Villa Not Available';
+$unavailableMessage = 'Affinity Villa Dikoya is not available for the selected dates. Please try another date range or contact us on WhatsApp.';
+if ($showUnavailableOverlay) {
+    $firstVilla = $villas[0];
+    if (!empty($firstVilla['is_booked'])) {
+        $unavailableTitle = 'Villa Not Available';
+        $unavailableMessage = 'Sorry, ' . $firstVilla['name'] . ' is already booked for ' . $checkIn . ' → ' . $checkOut . '. Please pick different dates or reach out to us on WhatsApp.';
+    } elseif (empty($firstVilla['fits_guests'])) {
+        $unavailableTitle = 'Guest Limit Exceeded';
+        $unavailableMessage = $firstVilla['name'] . ' accommodates up to ' . (int)$firstVilla['max_guests'] . ' guests. Please reduce the guest count to continue.';
+    }
+}
 require_once __DIR__ . '/includes/header.php';
 ?>
 
@@ -173,17 +187,6 @@ require_once __DIR__ . '/includes/header.php';
         <i class="fa-solid fa-magnifying-glass"></i> Check Availability
       </button>
     </form>
-
-    <?php if ($datesValid): ?>
-      <div class="alert alert-success" style="margin-bottom:22px;">
-        <i class="fa-solid fa-circle-check"></i>
-        <span>
-          Showing results for <strong><?= e($checkIn) ?></strong> → <strong><?= e($checkOut) ?></strong>
-          (<?= (int)$nights ?> <?= $nights === 1 ? 'night' : 'nights' ?>, <?= (int)$guests ?> <?= $guests === 1 ? 'guest' : 'guests' ?>):
-          <strong><?= (int)$availableCount ?></strong> of <?= count($villas) ?> villa<?= count($villas) === 1 ? '' : 's' ?> available.
-        </span>
-      </div>
-    <?php endif; ?>
 
     <?php if ($error): ?>
       <div class="alert alert-error"><i class="fa-solid fa-circle-xmark"></i><span><?= e($error) ?></span></div>
@@ -254,7 +257,17 @@ require_once __DIR__ . '/includes/header.php';
                 <i class="fa-solid fa-right-to-bracket"></i> Login or Register to Book
               </a>
             <?php else: ?>
-              <form method="POST" action="" style="display:grid;gap:12px;">
+              <form
+                method="POST"
+                action=""
+                class="js-booking-confirm-form"
+                data-villa-name="<?= e($v['name']) ?>"
+                data-check-in="<?= e($checkIn) ?>"
+                data-check-out="<?= e($checkOut) ?>"
+                data-nights="<?= (int)$nights ?>"
+                data-guests="<?= (int)$guests ?>"
+                data-total="LKR <?= e(number_format($estTotal)) ?>"
+                style="display:grid;gap:12px;">
                 <input type="hidden" name="csrf_token" value="<?= e(csrfToken()) ?>">
                 <input type="hidden" name="confirm_booking" value="1">
                 <input type="hidden" name="villa_id" value="<?= (int)$v['id'] ?>">
@@ -263,7 +276,7 @@ require_once __DIR__ . '/includes/header.php';
                 <input type="hidden" name="guests" value="<?= (int)$guests ?>">
                 <input type="text" name="special_requests" class="form-control" placeholder="Optional: In-house chef request, BBQ setup, arrival time...">
                 <button type="submit" class="btn btn-primary">
-                  <i class="fa-regular fa-calendar-check"></i> Confirm Reservation (LKR <?= number_format($estTotal) ?>)
+                  <i class="fa-regular fa-calendar-check"></i> Book Now (LKR <?= number_format($estTotal) ?>)
                 </button>
               </form>
             <?php endif; ?>
@@ -273,5 +286,155 @@ require_once __DIR__ . '/includes/header.php';
     </div>
   </div>
 </section>
+
+<!-- Booking Confirmation Overlay -->
+<div class="av-modal" id="bookingConfirmModal" hidden aria-hidden="true" role="dialog" aria-modal="true" aria-labelledby="bookingConfirmTitle">
+  <div class="av-modal-backdrop" data-modal-close></div>
+  <div class="av-modal-dialog">
+    <button type="button" class="av-modal-close" data-modal-close aria-label="Close confirmation dialog">
+      <i class="fa-solid fa-xmark"></i>
+    </button>
+    <div class="av-modal-icon av-modal-icon--green">
+      <i class="fa-regular fa-calendar-check"></i>
+    </div>
+    <h3 class="av-modal-title" id="bookingConfirmTitle">Are you sure you want to book?</h3>
+    <p class="av-modal-subtitle">Please review your reservation details before confirming.</p>
+
+    <div class="av-modal-summary">
+      <div class="av-modal-row"><span>Villa</span><strong id="modalVillaName"></strong></div>
+      <div class="av-modal-row"><span>Check-in</span><strong id="modalCheckIn"></strong></div>
+      <div class="av-modal-row"><span>Check-out</span><strong id="modalCheckOut"></strong></div>
+      <div class="av-modal-row"><span>Stay</span><strong id="modalStay"></strong></div>
+      <div class="av-modal-row"><span>Special Requests</span><strong id="modalRequests">None</strong></div>
+      <div class="av-modal-row av-modal-row--total"><span>Total Price</span><strong id="modalTotal"></strong></div>
+    </div>
+
+    <div class="av-modal-actions">
+      <button type="button" class="btn btn-outline-green" data-modal-close>Cancel</button>
+      <button type="button" class="btn btn-primary" id="bookingConfirmSubmit">
+        <i class="fa-solid fa-check"></i> Yes, Confirm Booking
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- Unavailable Dates Overlay -->
+<?php if ($showUnavailableOverlay): ?>
+<div class="av-modal is-open" id="unavailableModal" aria-hidden="false" role="dialog" aria-modal="true" aria-labelledby="unavailableModalTitle">
+  <div class="av-modal-backdrop" data-modal-close></div>
+  <div class="av-modal-dialog">
+    <button type="button" class="av-modal-close" data-modal-close aria-label="Close availability notice">
+      <i class="fa-solid fa-xmark"></i>
+    </button>
+    <div class="av-modal-icon av-modal-icon--red">
+      <i class="fa-solid fa-calendar-xmark"></i>
+    </div>
+    <h3 class="av-modal-title" id="unavailableModalTitle"><?= e($unavailableTitle) ?></h3>
+    <p class="av-modal-subtitle"><?= e($unavailableMessage) ?></p>
+
+    <div class="av-modal-summary">
+      <div class="av-modal-row"><span>Selected Dates</span><strong><?= e($checkIn) ?> &rarr; <?= e($checkOut) ?></strong></div>
+      <div class="av-modal-row"><span>Duration</span><strong><?= (int)$nights ?> <?= $nights === 1 ? 'night' : 'nights' ?></strong></div>
+      <div class="av-modal-row"><span>Guests</span><strong><?= (int)$guests ?> <?= $guests === 1 ? 'guest' : 'guests' ?></strong></div>
+    </div>
+
+    <div class="av-modal-actions">
+      <button type="button" class="btn btn-primary" id="unavailableChangeDates">
+        <i class="fa-regular fa-calendar"></i> Choose Different Dates
+      </button>
+      <a href="https://wa.me/94777554542?text=<?= rawurlencode('Hello Affinity Villa, I checked availability for ' . $checkIn . ' to ' . $checkOut . ' (' . $guests . ' guests). Are there nearby available dates?') ?>" target="_blank" rel="noopener" class="btn btn-outline-green">
+        <i class="fa-brands fa-whatsapp"></i> WhatsApp Us
+      </a>
+    </div>
+  </div>
+</div>
+<?php endif; ?>
+
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+  const openModal = (modal) => {
+    if (!modal) return;
+    modal.hidden = false;
+    modal.classList.add('is-open');
+    modal.setAttribute('aria-hidden', 'false');
+    document.body.classList.add('av-modal-open');
+  };
+
+  const closeModal = (modal) => {
+    if (!modal) return;
+    modal.classList.remove('is-open');
+    modal.hidden = true;
+    modal.setAttribute('aria-hidden', 'true');
+    if (!document.querySelector('.av-modal.is-open')) {
+      document.body.classList.remove('av-modal-open');
+    }
+  };
+
+  // Wire close buttons & backdrop clicks
+  document.querySelectorAll('.av-modal').forEach((modal) => {
+    modal.querySelectorAll('[data-modal-close]').forEach((el) => {
+      el.addEventListener('click', () => closeModal(modal));
+    });
+  });
+
+  // Escape closes any open modal
+  document.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape') return;
+    document.querySelectorAll('.av-modal.is-open').forEach((modal) => closeModal(modal));
+  });
+
+  // Unavailable overlay auto-locks scroll and supports quick date change
+  const unavailableModal = document.getElementById('unavailableModal');
+  if (unavailableModal) {
+    document.body.classList.add('av-modal-open');
+    const changeDatesBtn = document.getElementById('unavailableChangeDates');
+    changeDatesBtn?.addEventListener('click', () => {
+      closeModal(unavailableModal);
+      const checkInEl = document.getElementById('check_in');
+      if (checkInEl) {
+        checkInEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        setTimeout(() => checkInEl.focus(), 250);
+      }
+    });
+  }
+
+  // Booking confirmation overlay before submitting reservation
+  const confirmModal = document.getElementById('bookingConfirmModal');
+  const confirmSubmitBtn = document.getElementById('bookingConfirmSubmit');
+  let activeBookingForm = null;
+
+  document.querySelectorAll('.js-booking-confirm-form').forEach((form) => {
+    form.addEventListener('submit', (e) => {
+      if (form.dataset.confirmed === 'true') {
+        return;
+      }
+      e.preventDefault();
+      activeBookingForm = form;
+
+      const nights = Number(form.dataset.nights || '1');
+      const guests = Number(form.dataset.guests || '1');
+      const reqInput = form.querySelector('[name="special_requests"]');
+      const reqText = reqInput ? reqInput.value.trim() : '';
+
+      document.getElementById('modalVillaName').textContent = form.dataset.villaName || 'Affinity Villa Dikoya';
+      document.getElementById('modalCheckIn').textContent = form.dataset.checkIn || '';
+      document.getElementById('modalCheckOut').textContent = form.dataset.checkOut || '';
+      document.getElementById('modalStay').textContent = `${nights} ${nights === 1 ? 'night' : 'nights'} · ${guests} ${guests === 1 ? 'guest' : 'guests'}`;
+      document.getElementById('modalRequests').textContent = reqText !== '' ? reqText : 'None';
+      document.getElementById('modalTotal').textContent = form.dataset.total || '';
+
+      openModal(confirmModal);
+    });
+  });
+
+  confirmSubmitBtn?.addEventListener('click', () => {
+    if (!activeBookingForm) return;
+    confirmSubmitBtn.disabled = true;
+    confirmSubmitBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Confirming...';
+    activeBookingForm.dataset.confirmed = 'true';
+    activeBookingForm.submit();
+  });
+});
+</script>
 
 <?php require_once __DIR__ . '/includes/footer.php'; ?>

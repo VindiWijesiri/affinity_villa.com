@@ -42,7 +42,7 @@ CREATE TABLE IF NOT EXISTS `villas` (
   `description` TEXT NOT NULL,
   `bedrooms` INT NOT NULL DEFAULT 4,
   `bathrooms` INT NOT NULL DEFAULT 4,
-  `max_guests` INT NOT NULL DEFAULT 10,
+  `max_guests` INT NOT NULL DEFAULT 12,
   `price_per_night` DECIMAL(10,2) NOT NULL,
   `image_path` VARCHAR(255) NOT NULL,
   `is_active` TINYINT(1) NOT NULL DEFAULT 1,
@@ -120,8 +120,8 @@ ON DUPLICATE KEY UPDATE `full_name` = VALUES(`full_name`);
 
 -- Seed single Affinity Villa Dikoya property
 INSERT INTO `villas` (`name`, `slug`, `tagline`, `description`, `bedrooms`, `bathrooms`, `max_guests`, `price_per_night`, `image_path`, `is_active`) VALUES
-('Affinity Villa Dikoya', 'affinity-villa-dikoya', 'Mountain-View Villa Retreat in Dickoya, Sri Lanka', 'Nestled in Dickoya''s mystic hill country at Mandakini Lands, 53, Ottery Road, Affinity Villa Dikoya is a single exclusive sanctuary with mountain-view rooms, furnished balconies, a shared kitchen, garden terraces, free Wi-Fi, free private parking, and chef service on request. Close to Christ Church Warleigh and Castlereagh Reservoir.', 4, 4, 10, 45000.00, 'assets/images/villa/gallery-07.jpg', 1)
-ON DUPLICATE KEY UPDATE `name` = VALUES(`name`), `tagline` = VALUES(`tagline`), `description` = VALUES(`description`), `image_path` = VALUES(`image_path`), `is_active` = 1;
+('Affinity Villa Dikoya', 'affinity-villa-dikoya', 'Mountain-View Villa Retreat in Dickoya, Sri Lanka', 'Nestled in Dickoya''s mystic hill country at Mandakini Lands, 53, Ottery Road, Affinity Villa Dikoya is a single exclusive sanctuary with mountain-view rooms, furnished balconies, a shared kitchen, garden terraces, free Wi-Fi, free private parking, and chef service on request. Close to Christ Church Warleigh and Castlereagh Reservoir.', 4, 4, 12, 45000.00, 'assets/images/villa/gallery-07.jpg', 1)
+ON DUPLICATE KEY UPDATE `name` = VALUES(`name`), `tagline` = VALUES(`tagline`), `description` = VALUES(`description`), `max_guests` = VALUES(`max_guests`), `image_path` = VALUES(`image_path`), `is_active` = 1;
 
 -- Seed 3 Homepage Hero Banners
 INSERT INTO `banners` (`slot`, `title`, `image_path`, `is_active`) VALUES

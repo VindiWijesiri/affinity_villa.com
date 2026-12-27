@@ -1905,3 +1905,198 @@ h1, h2, h3, h4, .font-serif {
     display: none;
   }
 }
+
+/* ==========================================================================
+   Confirmation & Availability Overlays + OTP Verification Inputs
+   ========================================================================== */
+body.av-modal-open {
+  overflow: hidden;
+}
+
+.av-modal[hidden] {
+  display: none;
+}
+
+.av-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 10000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+}
+
+.av-modal-backdrop {
+  position: absolute;
+  inset: 0;
+  background: rgba(7, 23, 40, 0.72);
+  backdrop-filter: blur(4px);
+}
+
+.av-modal-dialog {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  max-width: 480px;
+  background: var(--white);
+  border-radius: var(--radius-lg);
+  padding: 32px 28px 26px;
+  box-shadow: 0 24px 64px rgba(7, 23, 40, 0.28);
+  text-align: center;
+  animation: avModalPop 0.22s ease-out;
+}
+
+@keyframes avModalPop {
+  from {
+    opacity: 0;
+    transform: translateY(12px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.av-modal-close {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  border: none;
+  background: var(--mint-bg);
+  color: var(--navy);
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: var(--transition);
+}
+
+.av-modal-close:hover {
+  background: var(--border);
+}
+
+.av-modal-icon {
+  width: 64px;
+  height: 64px;
+  margin: 0 auto 16px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.65rem;
+}
+
+.av-modal-icon--green {
+  background: #e6f6ec;
+  color: var(--green);
+}
+
+.av-modal-icon--red {
+  background: #fef2f2;
+  color: var(--danger);
+}
+
+.av-modal-title {
+  font-size: 1.45rem;
+  color: var(--navy);
+  margin-bottom: 6px;
+}
+
+.av-modal-subtitle {
+  font-size: 0.93rem;
+  color: var(--text-body);
+  margin-bottom: 20px;
+}
+
+.av-modal-summary {
+  background: var(--mint-bg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  padding: 14px 16px;
+  margin-bottom: 22px;
+  text-align: left;
+  display: grid;
+  gap: 10px;
+}
+
+.av-modal-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+  font-size: 0.88rem;
+}
+
+.av-modal-row span {
+  color: var(--text-light);
+  flex-shrink: 0;
+}
+
+.av-modal-row strong {
+  color: var(--navy);
+  text-align: right;
+  word-break: break-word;
+}
+
+.av-modal-row--total {
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
+  font-size: 1rem;
+}
+
+.av-modal-row--total strong {
+  color: var(--green-dark);
+  font-size: 1.1rem;
+}
+
+.av-modal-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+}
+
+.otp-input {
+  text-align: center;
+  font-size: 1.7rem;
+  font-weight: 800;
+  letter-spacing: 0.45em;
+  padding: 14px 12px 14px 20px;
+}
+
+.otp-actions {
+  margin-top: 18px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.otp-link-btn {
+  background: none;
+  border: none;
+  padding: 0;
+  font-family: var(--font-sans);
+  font-size: 0.86rem;
+  font-weight: 700;
+  color: var(--green-dark);
+  cursor: pointer;
+}
+
+.otp-link-btn:hover {
+  text-decoration: underline;
+}
+
+@media (max-width: 520px) {
+  .av-modal-dialog {
+    padding: 26px 20px 22px;
+  }
+  .av-modal-actions .btn {
+    width: 100%;
+  }
+}
