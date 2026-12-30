@@ -59,6 +59,7 @@ CREATE TABLE IF NOT EXISTS `bookings` (
   `check_in` DATE NOT NULL,
   `check_out` DATE NOT NULL,
   `guests` INT NOT NULL DEFAULT 2,
+  `guest_identity_no` VARCHAR(60) NOT NULL DEFAULT '',
   `total_nights` INT NOT NULL,
   `total_price` DECIMAL(10,2) NOT NULL,
   `special_requests` TEXT DEFAULT NULL,

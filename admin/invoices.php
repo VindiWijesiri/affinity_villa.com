@@ -246,7 +246,7 @@ if ($selectedBooking) {
         'guest_name'        => (string)($selectedInvoice['guest_name'] ?? $selectedBooking['full_name']),
         'guest_email'       => (string)($selectedInvoice['guest_email'] ?? $selectedBooking['email']),
         'guest_contact'     => (string)($selectedInvoice['guest_contact'] ?? ($selectedBooking['phone'] ?? '')),
-        'guest_identity_no' => (string)($selectedInvoice['guest_identity_no'] ?? ''),
+        'guest_identity_no' => (string)(!empty($selectedInvoice['guest_identity_no']) ? $selectedInvoice['guest_identity_no'] : ($selectedBooking['guest_identity_no'] ?? '')),
         'adults'            => $selectedInvoice ? (int)$selectedInvoice['adults'] : max(1, (int)$selectedBooking['guests']),
         'kids'              => $selectedInvoice ? (int)$selectedInvoice['kids'] : 0,
         'total_amount'      => $totalDefault,

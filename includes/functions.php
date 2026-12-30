@@ -589,6 +589,7 @@ function sendBookingNotificationEmail(array $booking): array {
     $guestName  = e($booking['guest_name'] ?? 'Guest');
     $guestEmail = e($booking['guest_email'] ?? '');
     $guestPhone = e(trim((string)($booking['guest_phone'] ?? '')) !== '' ? $booking['guest_phone'] : 'Not provided');
+    $guestIdNo  = e(trim((string)($booking['guest_identity_no'] ?? '')) !== '' ? $booking['guest_identity_no'] : 'Not provided');
     $when       = e(date('Y-m-d H:i:s'));
 
     $html = <<<HTML
@@ -603,6 +604,7 @@ function sendBookingNotificationEmail(array $booking): array {
     <tr style="background:#f4f7f5;"><td style="width:160px;"><strong>Name</strong></td><td>{$guestName}</td></tr>
     <tr><td><strong>Email</strong></td><td><a href="mailto:{$guestEmail}">{$guestEmail}</a></td></tr>
     <tr style="background:#f4f7f5;"><td><strong>Phone / WhatsApp</strong></td><td>{$guestPhone}</td></tr>
+    <tr><td><strong>NIC / Passport No</strong></td><td>{$guestIdNo}</td></tr>
   </table>
 
   <h3 style="color:#359b24;margin:0 0 8px;font-size:1rem;">Booking details</h3>
@@ -669,6 +671,7 @@ function sendBookingConfirmationEmail(array $booking): array {
     $total        = number_format((float)($booking['total_price'] ?? 0), 2);
     $requests     = trim((string)($booking['special_requests'] ?? ''));
     $safeReq      = $requests !== '' ? nl2br(e($requests)) : 'None';
+    $guestIdNo    = e(trim((string)($booking['guest_identity_no'] ?? '')) !== '' ? $booking['guest_identity_no'] : 'Not provided');
     $when         = e(date('Y-m-d H:i:s'));
 
     $html = <<<HTML
@@ -683,13 +686,14 @@ function sendBookingConfirmationEmail(array $booking): array {
   <table cellpadding="8" cellspacing="0" style="border-collapse:collapse;width:100%;max-width:640px;">
     <tr style="background:#f4f7f5;"><td style="width:160px;"><strong>Reference</strong></td><td>{$ref}</td></tr>
     <tr><td><strong>Villa</strong></td><td>{$villa}</td></tr>
-    <tr style="background:#f4f7f5;"><td><strong>Check-in</strong></td><td>{$checkIn} (13:00 – 22:00)</td></tr>
-    <tr><td><strong>Check-out</strong></td><td>{$checkOut} (07:00 – 11:00)</td></tr>
-    <tr style="background:#f4f7f5;"><td><strong>Nights</strong></td><td>{$nights}</td></tr>
-    <tr><td><strong>Guests</strong></td><td>{$guests}</td></tr>
-    <tr style="background:#f4f7f5;"><td><strong>Total price</strong></td><td>LKR {$total}</td></tr>
-    <tr><td><strong>Status</strong></td><td>Confirmed</td></tr>
-    <tr style="background:#f4f7f5;"><td><strong>Booked at</strong></td><td>{$when}</td></tr>
+    <tr style="background:#f4f7f5;"><td><strong>NIC / Passport No</strong></td><td>{$guestIdNo}</td></tr>
+    <tr><td><strong>Check-in</strong></td><td>{$checkIn} (13:00 – 22:00)</td></tr>
+    <tr style="background:#f4f7f5;"><td><strong>Check-out</strong></td><td>{$checkOut} (07:00 – 11:00)</td></tr>
+    <tr><td><strong>Nights</strong></td><td>{$nights}</td></tr>
+    <tr style="background:#f4f7f5;"><td><strong>Guests</strong></td><td>{$guests}</td></tr>
+    <tr><td><strong>Total price</strong></td><td>LKR {$total}</td></tr>
+    <tr style="background:#f4f7f5;"><td><strong>Status</strong></td><td>Confirmed</td></tr>
+    <tr><td><strong>Booked at</strong></td><td>{$when}</td></tr>
   </table>
 
   <div style="margin-top:20px;padding:16px;background:#f8faf9;border-left:4px solid #359b24;">
@@ -804,6 +808,29 @@ HTML;
 }
 
 /**
+ * Ensure bookings.guest_identity_no column exists (safe for existing databases).
+ */
+function ensureBookingsIdentityColumn(?PDO $pdo = null): void {
+    static $done = false;
+    if ($done) {
+        return;
+    }
+    $pdo = $pdo ?: getDB();
+    if (!$pdo) {
+        return;
+    }
+    $done = true;
+    try {
+        $chk = $pdo->query("SHOW COLUMNS FROM `bookings` LIKE 'guest_identity_no'");
+        if (!$chk || !$chk->fetch()) {
+            $pdo->exec("ALTER TABLE `bookings` ADD COLUMN `guest_identity_no` VARCHAR(60) NOT NULL DEFAULT '' AFTER `guests`");
+        }
+    } catch (\Throwable $e) {
+        // Ignore if bookings table is not yet created
+    }
+}
+
+/**
  * Ensure bank_accounts and invoices tables exist (safe for existing databases).
  */
 function ensureInvoiceTables(?PDO $pdo = null): void {
@@ -816,6 +843,7 @@ function ensureInvoiceTables(?PDO $pdo = null): void {
         return;
     }
     $done = true;
+    ensureBookingsIdentityColumn($pdo);
 
     $pdo->exec("CREATE TABLE IF NOT EXISTS `bank_accounts` (
       `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,

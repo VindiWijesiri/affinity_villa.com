@@ -73,6 +73,9 @@ require_once __DIR__ . '/includes/admin_header.php';
                 <td>
                   <?= e($b['full_name']) ?><br>
                   <small style="color:var(--text-light);"><?= e($b['email']) ?></small>
+                  <?php if (!empty($b['guest_identity_no'])): ?>
+                    <br><small style="color:var(--navy);font-weight:600;">ID: <?= e($b['guest_identity_no']) ?></small>
+                  <?php endif; ?>
                 </td>
                 <td><?= e($b['villa_name']) ?></td>
                 <td><?= e($b['check_in']) ?> → <?= e($b['check_out']) ?></td>

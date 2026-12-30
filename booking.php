@@ -52,63 +52,72 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['confirm_booking'])) {
             } elseif (!$chosen['is_available']) {
                 $error = 'Sorry, that villa is no longer available for your selection.';
             } else {
-                $totalPrice = (float)$chosen['price_per_night'] * $nights;
-                $bookingRef = 'AFV-' . strtoupper(substr(bin2hex(random_bytes(4)), 0, 6));
-                $specialReq = trim($_POST['special_requests'] ?? '');
+                $totalPrice  = (float)$chosen['price_per_night'] * $nights;
+                $bookingRef  = 'AFV-' . strtoupper(substr(bin2hex(random_bytes(4)), 0, 6));
+                $specialReq  = trim($_POST['special_requests'] ?? '');
+                $guestIdNo   = trim($_POST['guest_identity_no'] ?? '');
 
-                $stmt = $pdo->prepare("
-                    INSERT INTO bookings (booking_ref, user_id, villa_id, check_in, check_out, guests, total_nights, total_price, special_requests, status)
-                    VALUES (:ref, :uid, :vid, :cin, :cout, :guests, :nights, :price, :req, 'confirmed')
-                ");
-                $stmt->execute([
-                    ':ref'    => $bookingRef,
-                    ':uid'    => (int)$_SESSION['user_id'],
-                    ':vid'    => $selectedVillaId,
-                    ':cin'    => $checkIn,
-                    ':cout'   => $checkOut,
-                    ':guests' => $guests,
-                    ':nights' => $nights,
-                    ':price'  => $totalPrice,
-                    ':req'    => $specialReq,
-                ]);
+                if ($guestIdNo === '') {
+                    $error = 'Please enter your NIC or Passport number to complete your booking.';
+                } else {
+                    ensureBookingsIdentityColumn($pdo);
 
-                // Notify villa inbox and send confirmation email to the guest
-                $guestStmt = $pdo->prepare('SELECT full_name, email, phone FROM users WHERE id = :id LIMIT 1');
-                $guestStmt->execute([':id' => (int)$_SESSION['user_id']]);
-                $guest = $guestStmt->fetch() ?: [];
+                    $stmt = $pdo->prepare("
+                        INSERT INTO bookings (booking_ref, user_id, villa_id, check_in, check_out, guests, guest_identity_no, total_nights, total_price, special_requests, status)
+                        VALUES (:ref, :uid, :vid, :cin, :cout, :guests, :id_no, :nights, :price, :req, 'confirmed')
+                    ");
+                    $stmt->execute([
+                        ':ref'    => $bookingRef,
+                        ':uid'    => (int)$_SESSION['user_id'],
+                        ':vid'    => $selectedVillaId,
+                        ':cin'    => $checkIn,
+                        ':cout'   => $checkOut,
+                        ':guests' => $guests,
+                        ':id_no'  => $guestIdNo,
+                        ':nights' => $nights,
+                        ':price'  => $totalPrice,
+                        ':req'    => $specialReq,
+                    ]);
 
-                $bookingMailData = [
-                    'booking_ref'      => $bookingRef,
-                    'villa_name'       => (string)($chosen['name'] ?? 'Affinity Villa Dikoya'),
-                    'check_in'         => $checkIn,
-                    'check_out'        => $checkOut,
-                    'guests'           => $guests,
-                    'nights'           => $nights,
-                    'total_price'      => $totalPrice,
-                    'special_requests' => $specialReq,
-                    'guest_name'       => (string)($guest['full_name'] ?? ($_SESSION['user_name'] ?? 'Guest')),
-                    'guest_email'      => (string)($guest['email'] ?? ($_SESSION['user_email'] ?? '')),
-                    'guest_phone'      => (string)($guest['phone'] ?? ''),
-                ];
+                    // Notify villa inbox and send confirmation email to the guest
+                    $guestStmt = $pdo->prepare('SELECT full_name, email, phone FROM users WHERE id = :id LIMIT 1');
+                    $guestStmt->execute([':id' => (int)$_SESSION['user_id']]);
+                    $guest = $guestStmt->fetch() ?: [];
 
-                $ownerMailResult = sendBookingNotificationEmail($bookingMailData);
-                if (!$ownerMailResult['ok']) {
-                    error_log('Affinity Villa booking owner mail failed [' . $bookingRef . ']: ' . ($ownerMailResult['error'] ?? 'unknown'));
+                    $bookingMailData = [
+                        'booking_ref'       => $bookingRef,
+                        'villa_name'        => (string)($chosen['name'] ?? 'Affinity Villa Dikoya'),
+                        'check_in'          => $checkIn,
+                        'check_out'         => $checkOut,
+                        'guests'            => $guests,
+                        'nights'            => $nights,
+                        'total_price'       => $totalPrice,
+                        'special_requests'  => $specialReq,
+                        'guest_name'        => (string)($guest['full_name'] ?? ($_SESSION['user_name'] ?? 'Guest')),
+                        'guest_email'       => (string)($guest['email'] ?? ($_SESSION['user_email'] ?? '')),
+                        'guest_phone'       => (string)($guest['phone'] ?? ''),
+                        'guest_identity_no' => $guestIdNo,
+                    ];
+
+                    $ownerMailResult = sendBookingNotificationEmail($bookingMailData);
+                    if (!$ownerMailResult['ok']) {
+                        error_log('Affinity Villa booking owner mail failed [' . $bookingRef . ']: ' . ($ownerMailResult['error'] ?? 'unknown'));
+                    }
+
+                    $guestMailResult = sendBookingConfirmationEmail($bookingMailData);
+                    if (!$guestMailResult['ok']) {
+                        error_log('Affinity Villa booking guest mail failed [' . $bookingRef . ']: ' . ($guestMailResult['error'] ?? 'unknown'));
+                    }
+
+                    $flashMsg = "Booking Confirmed! Your reference is {$bookingRef}.";
+                    if ($guestMailResult['ok']) {
+                        $flashMsg .= " A confirmation email has been sent to {$bookingMailData['guest_email']}.";
+                    }
+                    $flashMsg .= " We look forward to welcoming you to Dickoya.";
+                    setFlash('success', $flashMsg);
+                    header('Location: ' . url('my-bookings.php'));
+                    exit;
                 }
-
-                $guestMailResult = sendBookingConfirmationEmail($bookingMailData);
-                if (!$guestMailResult['ok']) {
-                    error_log('Affinity Villa booking guest mail failed [' . $bookingRef . ']: ' . ($guestMailResult['error'] ?? 'unknown'));
-                }
-
-                $flashMsg = "Booking Confirmed! Your reference is {$bookingRef}.";
-                if ($guestMailResult['ok']) {
-                    $flashMsg .= " A confirmation email has been sent to {$bookingMailData['guest_email']}.";
-                }
-                $flashMsg .= " We look forward to welcoming you to Dickoya.";
-                setFlash('success', $flashMsg);
-                header('Location: ' . url('my-bookings.php'));
-                exit;
             }
         }
     }
@@ -274,7 +283,11 @@ require_once __DIR__ . '/includes/header.php';
                 <input type="hidden" name="check_in" value="<?= e($checkIn) ?>">
                 <input type="hidden" name="check_out" value="<?= e($checkOut) ?>">
                 <input type="hidden" name="guests" value="<?= (int)$guests ?>">
-                <input type="text" name="special_requests" class="form-control" placeholder="Optional: In-house chef request, BBQ setup, arrival time...">
+                <div>
+                  <label class="form-label" for="guest_identity_no_<?= (int)$v['id'] ?>" style="margin-bottom:5px;">Guest Identity No (NIC / Passport) *</label>
+                  <input type="text" id="guest_identity_no_<?= (int)$v['id'] ?>" name="guest_identity_no" class="form-control" placeholder="e.g. 951234567V or N1234567" maxlength="60" value="<?= e(trim((string)($_POST['guest_identity_no'] ?? ''))) ?>" required>
+                </div>
+                <input type="text" name="special_requests" class="form-control" placeholder="Optional: In-house chef request, BBQ setup, arrival time..." value="<?= e(trim((string)($_POST['special_requests'] ?? ''))) ?>">
                 <button type="submit" class="btn btn-primary">
                   <i class="fa-regular fa-calendar-check"></i> Book Now (LKR <?= number_format($estTotal) ?>)
                 </button>
@@ -305,6 +318,7 @@ require_once __DIR__ . '/includes/header.php';
       <div class="av-modal-row"><span>Check-in</span><strong id="modalCheckIn"></strong></div>
       <div class="av-modal-row"><span>Check-out</span><strong id="modalCheckOut"></strong></div>
       <div class="av-modal-row"><span>Stay</span><strong id="modalStay"></strong></div>
+      <div class="av-modal-row"><span>NIC / Passport No</span><strong id="modalIdentityNo"></strong></div>
       <div class="av-modal-row"><span>Special Requests</span><strong id="modalRequests">None</strong></div>
       <div class="av-modal-row av-modal-row--total"><span>Total Price</span><strong id="modalTotal"></strong></div>
     </div>
@@ -415,11 +429,18 @@ document.addEventListener('DOMContentLoaded', () => {
       const guests = Number(form.dataset.guests || '1');
       const reqInput = form.querySelector('[name="special_requests"]');
       const reqText = reqInput ? reqInput.value.trim() : '';
+      const idInput = form.querySelector('[name="guest_identity_no"]');
+      const idText = idInput ? idInput.value.trim() : '';
+      if (!idText) {
+        idInput?.focus();
+        return;
+      }
 
       document.getElementById('modalVillaName').textContent = form.dataset.villaName || 'Affinity Villa Dikoya';
       document.getElementById('modalCheckIn').textContent = form.dataset.checkIn || '';
       document.getElementById('modalCheckOut').textContent = form.dataset.checkOut || '';
       document.getElementById('modalStay').textContent = `${nights} ${nights === 1 ? 'night' : 'nights'} · ${guests} ${guests === 1 ? 'guest' : 'guests'}`;
+      document.getElementById('modalIdentityNo').textContent = idText;
       document.getElementById('modalRequests').textContent = reqText !== '' ? reqText : 'None';
       document.getElementById('modalTotal').textContent = form.dataset.total || '';
 
