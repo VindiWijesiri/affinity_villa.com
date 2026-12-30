@@ -111,6 +111,47 @@ CREATE TABLE IF NOT EXISTS `banners` (
   UNIQUE KEY `uniq_banner_slot` (`slot`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+-- 8. Bank Accounts table (for booking invoices)
+CREATE TABLE IF NOT EXISTS `bank_accounts` (
+  `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  `bank_name` VARCHAR(120) NOT NULL,
+  `branch` VARCHAR(120) NOT NULL DEFAULT '',
+  `account_name` VARCHAR(150) NOT NULL,
+  `account_number` VARCHAR(60) NOT NULL,
+  `swift_code` VARCHAR(40) NOT NULL DEFAULT '',
+  `is_active` TINYINT(1) NOT NULL DEFAULT 1,
+  `is_default` TINYINT(1) NOT NULL DEFAULT 0,
+  `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `updated_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- 9. Invoices table (sent to booked guests as PDF)
+CREATE TABLE IF NOT EXISTS `invoices` (
+  `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  `invoice_number` VARCHAR(30) NOT NULL,
+  `booking_id` INT UNSIGNED NOT NULL,
+  `guest_name` VARCHAR(150) NOT NULL,
+  `guest_email` VARCHAR(150) NOT NULL,
+  `guest_contact` VARCHAR(40) NOT NULL DEFAULT '',
+  `guest_identity_no` VARCHAR(60) NOT NULL DEFAULT '',
+  `adults` INT UNSIGNED NOT NULL DEFAULT 1,
+  `kids` INT UNSIGNED NOT NULL DEFAULT 0,
+  `total_amount` DECIMAL(10,2) NOT NULL,
+  `advance_amount` DECIMAL(10,2) NOT NULL,
+  `balance_amount` DECIMAL(10,2) NOT NULL,
+  `payment_due_hours` INT UNSIGNED NOT NULL DEFAULT 24,
+  `bank_account_ids` TEXT DEFAULT NULL,
+  `notes` TEXT DEFAULT NULL,
+  `sent_at` TIMESTAMP NULL DEFAULT NULL,
+  `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `updated_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uniq_invoice_number` (`invoice_number`),
+  KEY `idx_invoices_booking` (`booking_id`),
+  CONSTRAINT `fk_invoices_booking` FOREIGN KEY (`booking_id`) REFERENCES `bookings` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 -- Seed Admin & Demo Guest User
 -- Admin password: Admin@123 | Guest password: Guest@123
 INSERT INTO `users` (`full_name`, `email`, `phone`, `password_hash`, `role`) VALUES

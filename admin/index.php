@@ -93,6 +93,20 @@ require_once __DIR__ . '/includes/admin_header.php';
           <span>Confirm, complete, or cancel guest stays</span>
         </span>
       </a>
+      <a href="<?= e(url('admin/invoices.php')) ?>" class="admin-quick-link">
+        <span class="ql-icon"><i class="fa-solid fa-file-invoice-dollar"></i></span>
+        <span>
+          <strong>Send PDF Invoices</strong>
+          <span>Create &amp; email 24-hour advance payment bills</span>
+        </span>
+      </a>
+      <a href="<?= e(url('admin/bank-accounts.php')) ?>" class="admin-quick-link">
+        <span class="ql-icon"><i class="fa-solid fa-building-columns"></i></span>
+        <span>
+          <strong>Bank Accounts</strong>
+          <span>Add or edit bank transfer details for invoices</span>
+        </span>
+      </a>
       <a href="<?= e(url('admin/testimonials.php')) ?>" class="admin-quick-link">
         <span class="ql-icon"><i class="fa-solid fa-star"></i></span>
         <span>

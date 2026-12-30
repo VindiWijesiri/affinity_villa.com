@@ -4,6 +4,9 @@ require_once __DIR__ . '/../includes/functions.php';
 requireAdmin();
 
 $pdo = getDB();
+if ($pdo) {
+    ensureInvoiceTables($pdo);
+}
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && $pdo) {
     if (!verifyCsrf($_POST['csrf_token'] ?? '')) {
@@ -21,7 +24,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $pdo) {
 }
 
 $bookings = $pdo ? $pdo->query("
-    SELECT b.*, u.full_name, u.email, v.name AS villa_name
+    SELECT b.*, u.full_name, u.email, v.name AS villa_name,
+           (SELECT i.id FROM invoices i WHERE i.booking_id = b.id ORDER BY i.id DESC LIMIT 1) AS invoice_id,
+           (SELECT i.sent_at FROM invoices i WHERE i.booking_id = b.id ORDER BY i.id DESC LIMIT 1) AS invoice_sent_at
     FROM bookings b
     JOIN users u ON u.id = b.user_id
     JOIN villas v ON v.id = b.villa_id
@@ -58,6 +63,7 @@ require_once __DIR__ . '/includes/admin_header.php';
               <th>Dates</th>
               <th>Total (LKR)</th>
               <th>Status</th>
+              <th>Invoice</th>
             </tr>
           </thead>
           <tbody>
@@ -81,6 +87,11 @@ require_once __DIR__ . '/includes/admin_header.php';
                       <?php endforeach; ?>
                     </select>
                   </form>
+                </td>
+                <td>
+                  <a href="<?= e(url('admin/invoices.php?booking_id=' . (int)$b['id'])) ?>" class="btn <?= !empty($b['invoice_sent_at']) ? 'btn-outline-green' : 'btn-primary' ?> btn-sm" style="white-space:nowrap;">
+                    <i class="fa-solid fa-file-invoice-dollar"></i> <?= !empty($b['invoice_sent_at']) ? 'Resend / PDF' : 'Send Invoice' ?>
+                  </a>
                 </td>
               </tr>
             <?php endforeach; ?>

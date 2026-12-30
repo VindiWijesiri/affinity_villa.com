@@ -15,12 +15,15 @@ $pdo = $pdo ?? getDB();
 
 $navCounts = [
     'bookings' => 0,
+    'invoices' => 0,
     'testimonials' => 0,
     'messages' => 0,
 ];
 if ($pdo) {
     try {
+        ensureInvoiceTables($pdo);
         $navCounts['bookings'] = (int)$pdo->query("SELECT COUNT(*) FROM bookings")->fetchColumn();
+        $navCounts['invoices'] = (int)$pdo->query("SELECT COUNT(*) FROM invoices")->fetchColumn();
         $navCounts['testimonials'] = (int)$pdo->query("SELECT COUNT(*) FROM testimonials")->fetchColumn();
         $navCounts['messages'] = (int)$pdo->query("SELECT COUNT(*) FROM contact_messages")->fetchColumn();
     } catch (Throwable $e) {
@@ -56,6 +59,21 @@ $navItems = [
         'icon' => 'fa-calendar-check',
         'href' => url('admin/bookings.php'),
         'badge' => $navCounts['bookings'],
+        'group' => 'Operations',
+    ],
+    [
+        'id' => 'invoices',
+        'label' => 'Invoices',
+        'icon' => 'fa-file-invoice-dollar',
+        'href' => url('admin/invoices.php'),
+        'badge' => $navCounts['invoices'],
+        'group' => 'Operations',
+    ],
+    [
+        'id' => 'bank-accounts',
+        'label' => 'Bank Accounts',
+        'icon' => 'fa-building-columns',
+        'href' => url('admin/bank-accounts.php'),
         'group' => 'Operations',
     ],
     [

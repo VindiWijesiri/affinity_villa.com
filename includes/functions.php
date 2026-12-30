@@ -422,9 +422,10 @@ function mailConfig(): array {
 /**
  * Send an HTML email via PHPMailer SMTP (same approach as Damaz Ecommerce).
  *
+ * @param array<int,array{content:string,filename:string,type?:string}> $attachments
  * @return array{ok:bool,error:?string}
  */
-function sendMail(string $to, string $subject, string $htmlBody, string $replyTo = '', string $replyName = '', string $toName = ''): array {
+function sendMail(string $to, string $subject, string $htmlBody, string $replyTo = '', string $replyName = '', string $toName = '', array $attachments = []): array {
     $cfg = mailConfig();
     $fromEmail = $cfg['from_email'];
     $fromName  = $cfg['from_name'];
@@ -490,6 +491,17 @@ function sendMail(string $to, string $subject, string $htmlBody, string $replyTo
         $mail->Subject = $subject;
         $mail->Body    = $htmlBody;
         $mail->AltBody = trim(strip_tags(str_replace(['<br>', '<br/>', '<br />'], "\n", $htmlBody)));
+
+        foreach ($attachments as $att) {
+            if (!empty($att['content']) && !empty($att['filename'])) {
+                $mail->addStringAttachment(
+                    (string)$att['content'],
+                    (string)$att['filename'],
+                    'base64',
+                    (string)($att['type'] ?? 'application/octet-stream')
+                );
+            }
+        }
 
         $mail->send();
         return ['ok' => true, 'error' => null];
@@ -789,4 +801,206 @@ HTML;
 
     $mailSubject = 'Welcome to Affinity Villa — Account Created Successfully';
     return sendMail($emailRaw, $mailSubject, $html, $replyTo, $replyName, trim($name));
+}
+
+/**
+ * Ensure bank_accounts and invoices tables exist (safe for existing databases).
+ */
+function ensureInvoiceTables(?PDO $pdo = null): void {
+    static $done = false;
+    if ($done) {
+        return;
+    }
+    $pdo = $pdo ?: getDB();
+    if (!$pdo) {
+        return;
+    }
+    $done = true;
+
+    $pdo->exec("CREATE TABLE IF NOT EXISTS `bank_accounts` (
+      `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
+      `bank_name` VARCHAR(120) NOT NULL,
+      `branch` VARCHAR(120) NOT NULL DEFAULT '',
+      `account_name` VARCHAR(150) NOT NULL,
+      `account_number` VARCHAR(60) NOT NULL,
+      `swift_code` VARCHAR(40) NOT NULL DEFAULT '',
+      `is_active` TINYINT(1) NOT NULL DEFAULT 1,
+      `is_default` TINYINT(1) NOT NULL DEFAULT 0,
+      `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      `updated_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+      PRIMARY KEY (`id`)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
+
+    $pdo->exec("CREATE TABLE IF NOT EXISTS `invoices` (
+      `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
+      `invoice_number` VARCHAR(30) NOT NULL,
+      `booking_id` INT UNSIGNED NOT NULL,
+      `guest_name` VARCHAR(150) NOT NULL,
+      `guest_email` VARCHAR(150) NOT NULL,
+      `guest_contact` VARCHAR(40) NOT NULL DEFAULT '',
+      `guest_identity_no` VARCHAR(60) NOT NULL DEFAULT '',
+      `adults` INT UNSIGNED NOT NULL DEFAULT 1,
+      `kids` INT UNSIGNED NOT NULL DEFAULT 0,
+      `total_amount` DECIMAL(10,2) NOT NULL,
+      `advance_amount` DECIMAL(10,2) NOT NULL,
+      `balance_amount` DECIMAL(10,2) NOT NULL,
+      `payment_due_hours` INT UNSIGNED NOT NULL DEFAULT 24,
+      `bank_account_ids` TEXT DEFAULT NULL,
+      `notes` TEXT DEFAULT NULL,
+      `sent_at` TIMESTAMP NULL DEFAULT NULL,
+      `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      `updated_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+      PRIMARY KEY (`id`),
+      UNIQUE KEY `uniq_invoice_number` (`invoice_number`),
+      KEY `idx_invoices_booking` (`booking_id`),
+      CONSTRAINT `fk_invoices_booking` FOREIGN KEY (`booking_id`) REFERENCES `bookings` (`id`) ON DELETE CASCADE
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
+}
+
+/**
+ * Fetch bank accounts (optionally only active ones).
+ *
+ * @return array<int,array<string,mixed>>
+ */
+function getBankAccounts(?PDO $pdo = null, bool $activeOnly = false): array {
+    $pdo = $pdo ?: getDB();
+    if (!$pdo) {
+        return [];
+    }
+    ensureInvoiceTables($pdo);
+    $sql = "SELECT * FROM bank_accounts" . ($activeOnly ? " WHERE is_active = 1" : "") . " ORDER BY is_default DESC, id ASC";
+    return $pdo->query($sql)->fetchAll();
+}
+
+/**
+ * Generate a unique invoice number for a booking.
+ */
+function generateInvoiceNumber(PDO $pdo, string $bookingRef = ''): string {
+    $prefix = 'INV-' . date('Ym') . '-';
+    $stmt = $pdo->prepare("SELECT COUNT(*) FROM invoices WHERE invoice_number LIKE :prefix");
+    $stmt->execute([':prefix' => $prefix . '%']);
+    $seq = (int)$stmt->fetchColumn() + 1;
+    do {
+        $candidate = $prefix . str_pad((string)$seq, 4, '0', STR_PAD_LEFT);
+        $chk = $pdo->prepare("SELECT id FROM invoices WHERE invoice_number = :num LIMIT 1");
+        $chk->execute([':num' => $candidate]);
+        $exists = (bool)$chk->fetch();
+        if ($exists) {
+            $seq++;
+        }
+    } while ($exists);
+    return $candidate;
+}
+
+/**
+ * Email a PDF reservation invoice to a customer.
+ *
+ * @param array<string,mixed> $invoice
+ * @param array<string,mixed> $booking
+ * @param array<int,array<string,mixed>> $bankAccounts
+ * @return array{ok:bool,error:?string}
+ */
+function sendInvoiceEmail(array $invoice, array $booking, array $bankAccounts, string $pdfBinary): array {
+    $guestEmailRaw = trim((string)($invoice['guest_email'] ?? ''));
+    if ($guestEmailRaw === '' || !filter_var($guestEmailRaw, FILTER_VALIDATE_EMAIL)) {
+        return ['ok' => false, 'error' => 'Invalid or missing guest email address.'];
+    }
+    if ($pdfBinary === '') {
+        return ['ok' => false, 'error' => 'Invoice PDF could not be generated.'];
+    }
+
+    $cfg = mailConfig();
+    $replyTo   = (string)($cfg['to_email'] ?? 'murshidmunzeer@gmail.com');
+    $replyName = (string)($cfg['to_name'] ?? 'Affinity Villa');
+
+    $invNoRaw     = (string)($invoice['invoice_number'] ?? 'INVOICE');
+    $guestNameRaw = trim((string)($invoice['guest_name'] ?? 'Guest'));
+    $guestName    = e($guestNameRaw !== '' ? $guestNameRaw : 'Guest');
+    $invNo        = e($invNoRaw);
+    $ref          = e((string)($booking['booking_ref'] ?? ''));
+    $villa        = e((string)($booking['villa_name'] ?? 'Affinity Villa Dikoya'));
+    $checkIn      = e((string)($booking['check_in'] ?? ''));
+    $checkOut     = e((string)($booking['check_out'] ?? ''));
+    $nights       = (int)($booking['total_nights'] ?? 1);
+    $contact      = e(trim((string)($invoice['guest_contact'] ?? '')) !== '' ? (string)$invoice['guest_contact'] : 'Not provided');
+    $idNo         = e(trim((string)($invoice['guest_identity_no'] ?? '')) !== '' ? (string)$invoice['guest_identity_no'] : 'Not provided');
+    $adults       = (int)($invoice['adults'] ?? 1);
+    $kids         = (int)($invoice['kids'] ?? 0);
+    $totalPax     = $adults + $kids;
+    $dueHours     = max(1, (int)($invoice['payment_due_hours'] ?? 24));
+    $totalFmt     = number_format((float)($invoice['total_amount'] ?? 0), 2);
+    $advanceFmt   = number_format((float)($invoice['advance_amount'] ?? 0), 2);
+    $balanceFmt   = number_format((float)($invoice['balance_amount'] ?? 0), 2);
+
+    $bankHtml = '';
+    if (!empty($bankAccounts)) {
+        $rows = '';
+        foreach ($bankAccounts as $acct) {
+            $bName   = e((string)($acct['bank_name'] ?? ''));
+            $bBranch = e((string)($acct['branch'] ?? ''));
+            $aName   = e((string)($acct['account_name'] ?? ''));
+            $aNum    = e((string)($acct['account_number'] ?? ''));
+            $swift   = trim((string)($acct['swift_code'] ?? ''));
+            $rows .= '<div style="padding:10px 12px;margin-top:8px;background:#ffffff;border:1px solid #d7e7dc;border-radius:6px;">'
+                . '<strong>' . $bName . '</strong>' . ($bBranch !== '' ? ' — ' . $bBranch : '') . '<br>'
+                . 'Account Name: ' . $aName . '<br>'
+                . 'Account No: <strong>' . $aNum . '</strong>'
+                . ($swift !== '' ? '<br>SWIFT / Code: ' . e($swift) : '')
+                . '</div>';
+        }
+        $bankHtml = '<div style="margin-top:20px;padding:16px;background:#f2f7f4;border-radius:6px;max-width:640px;">'
+            . '<strong style="color:#0b2a3d;">Bank Transfer Details (Reference: ' . $ref . ')</strong>'
+            . $rows
+            . '</div>';
+    }
+
+    $html = <<<HTML
+<!DOCTYPE html>
+<html>
+<body style="font-family:Arial,Helvetica,sans-serif;color:#1a1a1a;line-height:1.5;">
+  <h2 style="color:#0b2a3d;margin-bottom:6px;">Reservation Invoice — Affinity Villa</h2>
+  <p style="margin:0 0 14px;">Hi {$guestName},</p>
+  <p style="margin:0 0 16px;">Please find your PDF invoice (<strong>{$invNo}</strong>) attached for your reservation at <strong>{$villa}</strong>.</p>
+
+  <div style="margin:16px 0;padding:14px 16px;background:#fffbeb;border-left:4px solid #d97706;max-width:640px;">
+    <strong style="color:#92400e;">Important Payment Notice (Bank Transfer Only)</strong><br>
+    To secure your reservation, please pay the <strong>advance payment of LKR {$advanceFmt} within {$dueHours} hours</strong> via bank transfer only. The remaining balance of <strong>LKR {$balanceFmt}</strong> is payable on arrival.
+  </div>
+
+  <table cellpadding="8" cellspacing="0" style="border-collapse:collapse;width:100%;max-width:640px;">
+    <tr style="background:#f4f7f5;"><td style="width:180px;"><strong>Invoice No</strong></td><td>{$invNo}</td></tr>
+    <tr><td><strong>Booking Reference</strong></td><td>{$ref}</td></tr>
+    <tr style="background:#f4f7f5;"><td><strong>Guest Name</strong></td><td>{$guestName}</td></tr>
+    <tr><td><strong>Contact No</strong></td><td>{$contact}</td></tr>
+    <tr style="background:#f4f7f5;"><td><strong>Identity No (NIC/Passport)</strong></td><td>{$idNo}</td></tr>
+    <tr><td><strong>Check-in Date</strong></td><td>{$checkIn} (13:00 – 22:00)</td></tr>
+    <tr style="background:#f4f7f5;"><td><strong>Check-out Date</strong></td><td>{$checkOut} (07:00 – 11:00)</td></tr>
+    <tr><td><strong>No. of Nights</strong></td><td>{$nights}</td></tr>
+    <tr style="background:#f4f7f5;"><td><strong>No. of Pax</strong></td><td>{$adults} Adults, {$kids} Kids (Total: {$totalPax})</td></tr>
+    <tr><td><strong>Total Amount</strong></td><td><strong>LKR {$totalFmt}</strong></td></tr>
+    <tr style="background:#e6f6ec;"><td><strong>Advance Payment Due</strong></td><td><strong>LKR {$advanceFmt}</strong> (within {$dueHours} hrs)</td></tr>
+    <tr style="background:#f4f7f5;"><td><strong>Balance on Arrival</strong></td><td><strong>LKR {$balanceFmt}</strong></td></tr>
+  </table>
+
+  {$bankHtml}
+
+  <p style="margin-top:20px;font-size:13px;color:#444;">After completing your bank transfer, please reply to this email or send your payment receipt on WhatsApp to <a href="tel:+94777554542">+94 77 755 4542</a> quoting <strong>{$ref}</strong>.</p>
+  <p style="margin-top:16px;font-size:12px;color:#666;">Affinity Villa Dikoya · Mandakini Lands, 53, Ottery Road, Dickoya, Hatton, Sri Lanka</p>
+</body>
+</html>
+HTML;
+
+    $safeFileRef = preg_replace('/[^A-Za-z0-9_-]+/', '-', $invNoRaw);
+    $filename = 'Affinity-Villa-Invoice-' . $safeFileRef . '.pdf';
+    $subject  = 'Invoice ' . $invNoRaw . ' — Affinity Villa Reservation (' . (string)($booking['booking_ref'] ?? '') . ')';
+
+    return sendMail(
+        $guestEmailRaw,
+        $subject,
+        $html,
+        $replyTo,
+        $replyName,
+        $guestNameRaw,
+        [['content' => $pdfBinary, 'filename' => $filename, 'type' => 'application/pdf']]
+    );
 }
